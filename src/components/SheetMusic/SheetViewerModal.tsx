@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { SheetMusic } from '../../data/musicData';
 import { audioEngine } from '../../services/audioEngine';
+import { useAuth } from '../../context/AuthContext';
 
 // Helper to extract YouTube embed URL
 function getYouTubeEmbedUrl(url: string): string | null {
@@ -44,6 +45,34 @@ export const SheetViewerModal: React.FC<SheetViewerModalProps> = ({
   // YouTube play-along state (Cifra Club style)
   const [youtubeUrl, setYoutubeUrl] = useState<string>('');
   const [isYouTubeOpen, setIsYouTubeOpen] = useState<boolean>(true);
+  const { user } = useAuth();
+  const viewerSizeStorageKey = `tutti_viewer_size:${user?.id || 'guest'}`;
+
+  const [viewerSize, setViewerSize] = useState<'normal' | 'ampliado' | 'fullscreen'>(() => {
+    try { const saved = localStorage.getItem(viewerSizeStorageKey); return saved === 'ampliado' || saved === 'fullscreen' ? saved : 'normal'; } catch { return 'normal'; }
+  });
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(viewerSizeStorageKey);
+      setViewerSize(saved === 'ampliado' || saved === 'fullscreen' ? saved : 'normal');
+    } catch { setViewerSize('normal'); }
+  }, [viewerSizeStorageKey]);
+  const changeViewerSize = (size: 'normal' | 'ampliado' | 'fullscreen') => {
+    setViewerSize(size);
+    try { localStorage.setItem(viewerSizeStorageKey, size); } catch {}
+  };
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (viewerSize === 'fullscreen') changeViewerSize('ampliado');
+      else onClose();
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', onEscape); };
+  }, [isOpen, viewerSize, onClose]);
 
   // PDF blob state and rendering
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
@@ -241,8 +270,8 @@ export const SheetViewerModal: React.FC<SheetViewerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[#131722] border border-cyan-500/30 rounded-3xl w-full max-w-5xl h-[92vh] flex flex-col shadow-2xl relative overflow-hidden modal-dark">
+    <div className={viewerSize === 'fullscreen' ? 'fixed inset-0 z-50 flex items-center justify-center p-0 bg-black' : 'fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200'}>
+      <div className={viewerSize === 'fullscreen' ? 'bg-[#131722] fixed inset-0 w-screen h-[100dvh] max-w-none rounded-none border-0 flex flex-col overflow-hidden modal-dark' : viewerSize === 'ampliado' ? 'bg-[#131722] border border-cyan-500/30 rounded-2xl w-[95vw] max-w-[1600px] h-[94vh] flex flex-col shadow-2xl relative overflow-hidden modal-dark' : 'bg-[#131722] border border-cyan-500/30 rounded-3xl w-[95vw] lg:w-[70vw] max-w-5xl h-[82vh] flex flex-col shadow-2xl relative overflow-hidden modal-dark'}>
         {/* Hidden Input for Selecting Local PDF */}
         <input
           ref={fileInputRef}
@@ -281,6 +310,14 @@ export const SheetViewerModal: React.FC<SheetViewerModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <div role="group" aria-label="Tamanho da partitura" className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-black/30 p-1">
+              {(['normal','ampliado','fullscreen'] as const).map((size) => (
+                <button key={size} type="button" onClick={() => changeViewerSize(size)} aria-pressed={viewerSize === size}
+                  className={`px-2 py-1 text-[11px] font-bold rounded-md ${viewerSize === size ? 'bg-cyan-500 text-slate-950' : 'text-slate-200 hover:bg-white/10'}`}>
+                  {size === 'normal' ? 'Normal' : size === 'ampliado' ? 'Ampliado' : 'Tela cheia'}
+                </button>
+              ))}
+            </div>
             {/* YouTube Play-Along Button */}
             <button
               onClick={() => setIsYouTubeOpen(prev => !prev)}

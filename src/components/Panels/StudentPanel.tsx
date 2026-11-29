@@ -384,7 +384,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
                     <span>Aulas Agendadas</span>
                     <Calendar className="w-4 h-4 text-amber-400" />
                   </div>
-                  <div className="text-3xl font-serif font-bold text-white mt-3">{bookingSnapshot?.ownerId === user?.id && bookingSnapshot.verified ? visibleStudentBookings.length : '—'}</div>
+                  <div className="text-3xl font-serif font-bold text-white mt-3">{user?.id && bookingSnapshot?.verified && bookingSnapshot.ownerId === user.id ? visibleStudentBookings.length : '—'}</div>
                   <p className="text-xs text-slate-400 mt-1">Encontros com professores</p>
                 </div>
 

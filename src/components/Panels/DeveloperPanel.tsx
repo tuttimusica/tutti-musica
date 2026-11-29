@@ -1036,7 +1036,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
   const handlePreviewAdminSheet = async (sheet: SheetMusic) => {
     try {
       const resolved = await resolvePartituraPdfUrl({
-        id: sheet.id,
+        id: String(sheet.id),
         titulo: sheet.title,
         compositor: sheet.composer,
         instrumento: sheet.instrument,
@@ -1074,7 +1074,8 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
       const { data: updatedVisibility, error } = await supabase
         .from('partituras')
         .update({ publicado: nextPub, updated_at: new Date().toISOString() })
-        .eq('id', sheet.id);
+        .eq('id', sheet.id)
+        .select('id');
       if (error) throw error;
       if (!updatedVisibility || updatedVisibility.length !== 1) throw new Error('Visibilidade não confirmada no banco.');
       setSheetsList(prev => prev.map(s => s.id === sheet.id ? { ...s, publicado: nextPub } : s));
