@@ -12,7 +12,7 @@ import {
 
 import { 
   INSTRUMENTS, SHEETS_CATALOG, LESSONS_DATABASE, 
-  STORE_PRODUCTS, MASTERCLASSES, COMMUNITY_POSTS,
+  STORE_PRODUCTS, MASTERCLASSES,
   Instrument, SheetMusic, Lesson, Product 
 } from './data/musicData';
 import { audioEngine } from './services/audioEngine';
@@ -34,7 +34,6 @@ import { supabase, SUPABASE_PROJECT_ID } from './services/supabase';
 import { SaxophoneStudio } from './components/Studio/SaxophoneStudio';
 import { GuitarStudio } from './components/Studio/GuitarStudio';
 import { KeyboardStudio } from './components/Studio/KeyboardStudio';
-import { CommunityFeed } from './components/Community/CommunityFeed';
 import { PlansModal } from './components/Subscription/PlansModal';
 import { SocialModal } from './components/Social/SocialModal';
 import { OfficialContacts } from './components/Common/OfficialContacts';
@@ -1914,16 +1913,6 @@ const AgendaPage: React.FC = () => {
   );
 };
 
-// 6. COMUNIDADE PAGE (Rede social completa tipo Facebook com fotos, vídeos e amigos)
-const ComunidadePage: React.FC = () => {
-  useSEO("Comunidade Tutti", "Conecte-se com alunos e músicos apaixonados: poste fotos, vídeos, faça amigos e compartilhe sua jornada.");
-
-  return (
-    <div className="space-y-6">
-      <CommunityFeed />
-    </div>
-  );
-};
 
 
 // 7. LOJA PAGE (Reativada e conectada ao Supabase public.produtos_loja + Galeria de Fotos)
@@ -2823,7 +2812,7 @@ export default function App() {
   // Sync initial path with window.location.pathname so F5 refresh preserves the current page
   const [currentPath, setCurrentPath] = useState<string>(() => {
     if (typeof window !== 'undefined') {
-      const p = window.location.pathname;
+      const p = window.location.pathname === '/comunidade' ? '/' : window.location.pathname;
       const validPaths = [
         '/', '/aulas', '/partituras', '/estudio', '/agenda', 
         '/loja', '/perfil', '/auth', '/login', 
