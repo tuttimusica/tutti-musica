@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { SheetMusic } from '../../data/musicData';
 import { audioEngine } from '../../services/audioEngine';
+import { useAuth } from '../../context/AuthContext';
 
 // Helper to extract YouTube embed URL
 function getYouTubeEmbedUrl(url: string): string | null {
@@ -44,13 +45,21 @@ export const SheetViewerModal: React.FC<SheetViewerModalProps> = ({
   // YouTube play-along state (Cifra Club style)
   const [youtubeUrl, setYoutubeUrl] = useState<string>('');
   const [isYouTubeOpen, setIsYouTubeOpen] = useState<boolean>(true);
+  const { user } = useAuth();
+  const viewerSizeStorageKey = `tutti_viewer_size:${user?.id || 'guest'}`;
 
   const [viewerSize, setViewerSize] = useState<'normal' | 'ampliado' | 'fullscreen'>(() => {
-    try { const saved = localStorage.getItem('tutti_viewer_size'); return saved === 'ampliado' || saved === 'fullscreen' ? saved : 'normal'; } catch { return 'normal'; }
+    try { const saved = localStorage.getItem(viewerSizeStorageKey); return saved === 'ampliado' || saved === 'fullscreen' ? saved : 'normal'; } catch { return 'normal'; }
   });
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(viewerSizeStorageKey);
+      setViewerSize(saved === 'ampliado' || saved === 'fullscreen' ? saved : 'normal');
+    } catch { setViewerSize('normal'); }
+  }, [viewerSizeStorageKey]);
   const changeViewerSize = (size: 'normal' | 'ampliado' | 'fullscreen') => {
     setViewerSize(size);
-    try { localStorage.setItem('tutti_viewer_size', size); } catch {}
+    try { localStorage.setItem(viewerSizeStorageKey, size); } catch {}
   };
   useEffect(() => {
     if (!isOpen) return;
