@@ -2,6 +2,41 @@ import { createClient } from '@supabase/supabase-js';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PROD_HOST = 'viwxalwpvuvgcyxsdjbi.supabase.co';
+
+const MAX_REQUEST_BYTES = 4096;
+
+// Vercel may provide a parsed object, JSON text or a raw stream depending on
+// runtime and request handling. Read all supported shapes without touching auth.
+export async function readPartituraId(req) {
+  let body = req.body;
+  if (body === undefined || body === null) {
+    const chunks = [];
+    let bytes = 0;
+    try {
+      for await (const chunk of req) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        bytes += buffer.length;
+        if (bytes > MAX_REQUEST_BYTES) return null;
+        chunks.push(buffer);
+      }
+      body = Buffer.concat(chunks).toString('utf8');
+    } catch {
+      return null;
+    }
+  }
+  if (Buffer.isBuffer(body)) {
+    if (body.length > MAX_REQUEST_BYTES) return null;
+    body = body.toString('utf8');
+  }
+  if (typeof body === 'string') {
+    if (Buffer.byteLength(body, 'utf8') > MAX_REQUEST_BYTES) return null;
+    try { body = JSON.parse(body); } catch { return null; }
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const id = body.partitura_id;
+  return typeof id === 'string' && uuidPattern.test(id) ? id : null;
+}
+
 const send = (res, status, data) => {
   res.statusCode = status;
   res.end(JSON.stringify(data));
@@ -18,8 +53,8 @@ export default async function handler(req, res) {
     return send(res, 405, { error: 'method_not_allowed' });
   }
 
-  const id = req.body?.partitura_id;
-  if (typeof id !== 'string' || !uuidPattern.test(id)) {
+  const id = await readPartituraId(req);
+  if (!id) {
     return send(res, 400, { error: 'partitura_id_invalido' });
   }
 
