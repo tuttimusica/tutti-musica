@@ -6,14 +6,14 @@ import {
   Headphones, Book, Users, Calendar, Sparkles,
   Volume2, VolumeX, Activity, Radio, Award,
   Flame, Clock, Check, Layers, ChevronRight,
-  Folder, HardDrive, Sun, Moon, Video, Edit3, Image as ImageIcon, ExternalLink,
+  Folder, HardDrive, Sun, Moon, Video, Edit3, Image as ImageIcon, ExternalLink, FileText,
   Plus, Link as LinkIcon, Lock, Unlock, Mic, Square, Heart, MessageCircle, Share2, LogOut, ShieldCheck, LogIn, GraduationCap, Download, Loader2, Tag, Eye
 } from 'lucide-react';
 
 import { 
-  INSTRUMENTS, SHEETS_CATALOG, LESSONS_DATABASE, 
+  INSTRUMENTS,
   STORE_PRODUCTS, MASTERCLASSES,
-  Instrument, SheetMusic, Lesson, Product 
+  Instrument, SheetMusic, Product 
 } from './data/musicData';
 import { audioEngine } from './services/audioEngine';
 import { VirtualKeyboard } from './components/AudioTools/VirtualKeyboard';
@@ -43,14 +43,25 @@ import {
   fetchUnlockedPartituraIds,
   resolvePartituraPdfUrl,
 } from './services/partiturasService';
-import { RouterContext, RouterContextType, useAppRouter } from './context/RouterContext';
+import {
+  DEFAULT_PLAYBACK_SPEEDS,
+  LessonRecord,
+  evaluateLessonAccess,
+  extractYouTubeEmbedUrl,
+  fetchExtensibleInstruments,
+  fetchLessonsForInstrument,
+  getAllLegacyBaselineLessons,
+  sanitizeExternalHttpUrl,
+  sortLessons,
+} from './services/lessonsService';
+import { RouterContext, RouterContextType, normalizeAppPath, useAppRouter } from './context/RouterContext';
 export { useAppRouter, RouterContext };
 export type { RouterContextType };
 
 function mapDbPartituraToSheetMusic(item: DbPartitura): SheetMusic {
   const isPaid = item.categoria === 'paga';
   return {
-    id: Number.parseInt(item.id.replace(/-/g,'').slice(0,12),16),
+    id: String(item.id),
     title: item.titulo,
     composer: item.compositor || 'Compositor Tutti',
     instrument: item.instrumento || 'Saxofone Alto',
@@ -106,7 +117,7 @@ const Header: React.FC = () => {
 
   const baseNavLinks: { path: string; label: string; badge?: string }[] = [
     { path: '/', label: 'Início' },
-    ...(userRole !== 'professor' ? [{ path: '/aulas', label: 'Aulas' }] : []),
+    { path: '/aulas', label: 'Aulas' },
     { path: '/partituras', label: 'Partituras' },
     { path: '/estudio', label: 'Estúdio & Instrumentos' },
     { path: '/agenda', label: 'Agenda de Aula' },
@@ -346,7 +357,7 @@ const MobileNav: React.FC = () => {
 
   const items = [
     { path: '/', icon: Home, label: 'Início' },
-    ...(userRole !== 'professor' ? [{ path: '/aulas', icon: Play, label: 'Aulas' }] : []),
+    { path: '/aulas', icon: Play, label: 'Aulas' },
     { path: '/partituras', icon: Music, label: 'Partituras' },
     { path: '/estudio', icon: Headphones, label: 'Estúdio' },
     { path: '/loja', icon: ShoppingBag, label: 'Loja' },
@@ -444,6 +455,7 @@ const HomePage: React.FC = () => {
       openSheetViewer(mapDbPartituraToSheetMusic(item), {
         pdfUrl: resolved.url,
         isPaidProtected: resolved.protected || isPaid,
+        onRefreshUrl: async () => (await resolvePartituraPdfUrl(item)).url,
       });
     } catch (err: any) {
       showToast(err?.message || 'Erro ao carregar partitura.');
@@ -791,30 +803,113 @@ const HomePage: React.FC = () => {
   );
 };
 
-// 2. AULAS PAGE
-const AulasPage: React.FC = () => {
-  const { queryParams, navigate, completeTask, showToast, openPlansModal, userPlan } = useAppRouter();
-  const { user, profile, saveLessonProgressToDb, addXp } = useAuth();
-  const currentInstId = queryParams.instrument || 'sax';
-  const instrument = INSTRUMENTS.find(i => i.id === currentInstId) || INSTRUMENTS[0];
-  const lessons = LESSONS_DATABASE[instrument.id] || LESSONS_DATABASE.sax;
+// 2. AULAS PAGE (Integrada ao lessonsService.ts e protegida pela flag VITE_TUTTI_DYNAMIC_LESSONS_ENABLED)
+const IS_DYNAMIC_LESSONS_ENABLED = import.meta.env.VITE_TUTTI_DYNAMIC_LESSONS_ENABLED === 'true';
 
-  const [activeLesson, setActiveLesson] = useState<Lesson>(lessons[0]);
+const AulasPage: React.FC = () => {
+  const { queryParams, navigate, completeTask, showToast, openPlansModal, openSheetViewer } = useAppRouter();
+  const { profile, saveLessonProgressToDb, addXp, backendPlan, hasActiveSubscription: authHasActiveSubscription } = useAuth();
+
+  const [instruments, setInstruments] = useState<Instrument[]>(INSTRUMENTS);
+  const currentInstId = queryParams.instrument || instruments[0]?.id || 'sax';
+  const instrument = instruments.find(i => i.id === currentInstId) || instruments[0] || INSTRUMENTS[0];
+
+  const [lessons, setLessons] = useState<LessonRecord[]>(() =>
+    sortLessons(getAllLegacyBaselineLessons().filter(l => l.instrumentId === currentInstId))
+  );
+  const [loadingLessons, setLoadingLessons] = useState<boolean>(IS_DYNAMIC_LESSONS_ENABLED);
+  const [activeLesson, setActiveLesson] = useState<LessonRecord | null>(() => lessons[0] || null);
   const [activeTab, setActiveTab] = useState<'video' | 'tab' | 'exercises' | 'maestro'>('video');
   const [isPlayingDemo, setIsPlayingDemo] = useState(false);
   const [completedTaskIds, setCompletedTaskIds] = useState<string[]>([]);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
   const [videoProgress, setVideoProgress] = useState<number>(35);
 
-  const hasActiveSubscription = userPlan === 'pro' || userPlan === 'ultra' || profile?.role === 'desenvolvedor';
+  const effectiveBackendPlan = backendPlan || 'free';
+  const hasVerifiedSubscription = Boolean(
+    authHasActiveSubscription || effectiveBackendPlan === 'pro' || effectiveBackendPlan === 'ultra'
+  );
+  const isApprovedTeacher = profile?.role === 'professor' && profile?.approvalStatus === 'aprovado';
 
   useSEO(`Aulas de ${instrument.name}`, `Aprenda ${instrument.name} do zero ao avançado com o Tutti.`);
 
   useEffect(() => {
-    setActiveLesson(lessons[0]);
+    if (!IS_DYNAMIC_LESSONS_ENABLED) {
+      setInstruments(INSTRUMENTS);
+      return;
+    }
+    let active = true;
+    fetchExtensibleInstruments()
+      .then(list => {
+        if (active && list.length > 0) setInstruments(list);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    audioEngine.stopMelody();
+    setIsPlayingDemo(false);
+
+    if (!IS_DYNAMIC_LESSONS_ENABLED) {
+      const staticList = sortLessons(
+        getAllLegacyBaselineLessons().filter(l => l.instrumentId === instrument.id)
+      );
+      setLessons(staticList);
+      setActiveLesson(staticList[0] || null);
+      setCompletedTaskIds([]);
+      setLoadingLessons(false);
+      return;
+    }
+
+    let active = true;
+    setLoadingLessons(true);
+    fetchLessonsForInstrument(instrument.id)
+      .then(({ lessons: loaded }) => {
+        if (!active) return;
+        setLessons(loaded);
+        setActiveLesson(loaded[0] || null);
+        setCompletedTaskIds([]);
+      })
+      .catch(() => {
+        if (!active) return;
+        const fallback = sortLessons(
+          getAllLegacyBaselineLessons().filter(l => l.instrumentId === instrument.id)
+        );
+        setLessons(fallback);
+        setActiveLesson(fallback[0] || null);
+      })
+      .finally(() => {
+        if (active) setLoadingLessons(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [instrument.id]);
 
+  const activeAccess = useMemo(() => {
+    if (!activeLesson) {
+      return {
+        canViewInCatalog: true,
+        unlocked: false,
+        reason: 'subscription_required' as const,
+        requiredPlansLabel: 'Tutti Pro ou Tutti Ultra',
+      };
+    }
+    return evaluateLessonAccess({
+      lesson: activeLesson,
+      userRole: profile?.role,
+      approvalStatus: profile?.approvalStatus,
+      userPlan: effectiveBackendPlan,
+      hasActiveSubscription: hasVerifiedSubscription,
+    });
+  }, [activeLesson, profile?.role, profile?.approvalStatus, effectiveBackendPlan, hasVerifiedSubscription]);
+
   const toggleTask = async (taskId: string) => {
+    if (!activeLesson || !activeAccess.unlocked) return;
     let updated: string[];
     if (completedTaskIds.includes(taskId)) {
       updated = completedTaskIds.filter(id => id !== taskId);
@@ -830,15 +925,20 @@ const AulasPage: React.FC = () => {
   };
 
   const playLessonDemoMelody = () => {
+    if (!activeLesson || !activeAccess.unlocked) return;
     if (isPlayingDemo) {
       audioEngine.stopMelody();
       setIsPlayingDemo(false);
     } else {
+      if (!activeLesson.demoMelody || activeLesson.demoMelody.length === 0) {
+        showToast('Esta aula utiliza material em vídeo/áudio dedicado acima.');
+        return;
+      }
       setIsPlayingDemo(true);
       const timbre = instrument.id === 'sax' ? 'sax' : instrument.id === 'violao' ? 'guitar' : 'piano';
       audioEngine.playMelody(
         activeLesson.demoMelody,
-        90,
+        Math.round(90 * playbackSpeed),
         timbre,
         undefined,
         () => setIsPlayingDemo(false)
@@ -846,15 +946,49 @@ const AulasPage: React.FC = () => {
     }
   };
 
+  const handleOpenLessonPdf = (lesson: LessonRecord) => {
+    const safePdfUrl = sanitizeExternalHttpUrl(lesson.pdfUrl);
+    if (!safePdfUrl) return;
+    openSheetViewer(
+      {
+        id: lesson.id,
+        title: `Material Complementar — ${lesson.title}`,
+        composer: lesson.teacher || 'Equipe Tutti',
+        instrument: instrument.name,
+        family: instrument.family || 'Tutti',
+        tonality: instrument.tuning || 'C',
+        originalKey: instrument.tuning || 'C',
+        level: lesson.level,
+        genre: lesson.module,
+        tempo: 100,
+        timeSignature: '4/4',
+        description: lesson.summary || '',
+        chords: lesson.chords || [],
+        melodyNotes: lesson.demoMelody || [],
+        pdfUrl: safePdfUrl,
+      },
+      { pdfUrl: safePdfUrl, isPaidProtected: false }
+    );
+  };
+
+  const activeYoutubeEmbedUrl = activeLesson ? extractYouTubeEmbedUrl(activeLesson.youtubeUrl) : null;
+  const activeVideoFileUrl = activeLesson ? sanitizeExternalHttpUrl(activeLesson.videoFileUrl) : undefined;
+  const activeExternalVideoUrl = activeLesson ? sanitizeExternalHttpUrl(activeLesson.externalVideoUrl) : undefined;
+  const activeAudioDemoUrl = activeLesson ? sanitizeExternalHttpUrl(activeLesson.audioDemoUrl) : undefined;
+  const speedChoices =
+    activeLesson && activeLesson.supportedSpeeds.length > 0
+      ? activeLesson.supportedSpeeds
+      : DEFAULT_PLAYBACK_SPEEDS;
+
   return (
     <div className="animate-in fade-in duration-500 space-y-8">
       {/* Instrument Switcher Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-2 border-b border-white/10 no-scrollbar">
-        {INSTRUMENTS.map((inst) => (
+        {instruments.map((inst) => (
           <button
             key={inst.id}
             onClick={() => navigate('/aulas', { instrument: inst.id })}
-            className={`px-4 py-2.5 rounded-2xl flex items-center gap-2 text-xs font-bold whitespace-nowrap transition-all ${
+            className={`px-4 py-2.5 rounded-2xl flex items-center gap-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               instrument.id === inst.id
                 ? 'bg-gradient-to-r from-cyan-400 to-violet-600 text-black shadow-lg shadow-cyan-500/20 font-black'
                 : 'bg-[#131722] text-slate-300 hover:text-white border border-white/10'
@@ -866,314 +1000,431 @@ const AulasPage: React.FC = () => {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Main Lesson Player & Tabs */}
-        {!hasActiveSubscription ? (
-          /* LOCKED STATE (Item 19) */
-          <div className="lg:col-span-2 space-y-6">
-            <div className="aspect-video bg-[#0b0d14] rounded-3xl border border-amber-500/30 overflow-hidden relative shadow-2xl flex flex-col items-center justify-center p-8 text-center relative group">
-              <div className="absolute inset-0 bg-radial from-amber-500/10 via-transparent to-black pointer-events-none"></div>
+      {loadingLessons ? (
+        <div className="p-12 text-center bg-[#131722] border border-white/10 rounded-3xl flex items-center justify-center gap-2 text-slate-300">
+          <Loader2 size={18} className="animate-spin text-cyan-400" />
+          <span className="text-sm font-semibold">Carregando trilha de aulas de {instrument.name}...</span>
+        </div>
+      ) : !activeLesson ? (
+        <div className="p-12 text-center bg-[#131722] border border-white/10 rounded-3xl space-y-3">
+          <BookOpen size={36} className="mx-auto text-slate-500" />
+          <h2 className="font-syne font-black text-xl text-white">
+            Em breve: aulas dedicadas de {instrument.name}
+          </h2>
+          <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+            As novas trilhas deste instrumento estão sendo preparadas pela equipe pedagógica da Tutti. Escolha outro instrumento acima para começar agora.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Main Lesson Player & Tabs */}
+          {!activeAccess.unlocked ? (
+            /* LOCKED STATE */
+            <div className="lg:col-span-2 space-y-6">
+              <div className="aspect-video bg-[#0b0d14] rounded-3xl border border-amber-500/30 overflow-hidden relative shadow-2xl flex flex-col items-center justify-center p-8 text-center group">
+                <div className="absolute inset-0 bg-radial from-amber-500/10 via-transparent to-black pointer-events-none"></div>
 
-              <div className="w-20 h-20 rounded-3xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center shadow-lg shadow-amber-500/20 mb-4 z-10 animate-pulse">
-                <Lock size={36} />
-              </div>
-
-              <div className="z-10 max-w-md space-y-2">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/30">
-                  <Lock size={12} />
-                  <span>Conteúdo Bloqueado por Assinatura</span>
+                <div className="w-20 h-20 rounded-3xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center shadow-lg shadow-amber-500/20 mb-4 z-10 animate-pulse">
+                  <Lock size={36} />
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-syne font-black text-white">
-                  {activeLesson.title}
-                </h2>
-                <p className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
-                  Instrumento: {instrument.name} • Nível: {activeLesson.level}
-                </p>
-                <p className="text-xs text-slate-300 line-clamp-3 leading-relaxed pt-1">
-                  {activeLesson.summary}
-                </p>
-              </div>
 
-              <div className="mt-6 z-10 flex flex-col sm:flex-row items-center gap-3">
-                <button
-                  onClick={openPlansModal}
-                  className="px-6 py-3.5 rounded-2xl font-syne font-black text-xs bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 text-slate-950 hover:opacity-95 transition-all shadow-xl shadow-amber-500/25 flex items-center gap-2 cursor-pointer active:scale-95"
-                >
-                  <Sparkles size={16} />
-                  <span>Conhecer Planos & Assinar (Tutti Pro ou Ultra)</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Notice card */}
-            <div className="bg-[#131722] p-6 rounded-3xl border border-white/10 space-y-3 text-center sm:text-left">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <h3 className="font-syne font-bold text-white text-base">
-                    Acesso Exclusivo para Assinantes Tutti
-                  </h3>
-                  <p className="text-xs text-slate-400 max-w-xl leading-relaxed">
-                    É necessária a assinatura Tutti Pro ou Tutti Ultra para acessar o conteúdo, assistir aos vídeos em alta definição e praticar com os exercícios interativos.
+                <div className="z-10 max-w-md space-y-2">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/30">
+                    <Lock size={12} />
+                    <span>Conteúdo Bloqueado por Assinatura</span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-syne font-black text-white">
+                    {activeLesson.title}
+                  </h2>
+                  <p className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">
+                    Instrumento: {instrument.name} • Nível: {activeLesson.level}
+                  </p>
+                  <p className="text-xs text-slate-300 line-clamp-3 leading-relaxed pt-1">
+                    {activeLesson.summary}
                   </p>
                 </div>
-                <button
-                  onClick={openPlansModal}
-                  className="px-4 py-2.5 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 text-violet-300 hover:text-white border border-violet-400/40 text-xs font-bold transition-all flex items-center justify-center gap-2 flex-shrink-0 cursor-pointer"
-                >
-                  <Sparkles size={14} className="text-amber-300" />
-                  <span>Ver Opções de Assinatura</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* UNLOCKED STATE */
-          <div className="lg:col-span-2 space-y-6">
-            {/* Simulated Video Player */}
-            <div className="aspect-video bg-[#0b0d14] rounded-3xl border border-cyan-500/30 overflow-hidden relative shadow-2xl flex flex-col justify-between p-6">
-              <div className="flex justify-between items-center z-10">
-                <span className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-xs font-bold text-white border border-white/10 flex items-center gap-1.5">
-                  <span>{instrument.emoji}</span> {activeLesson.module}
-                </span>
-                <span className="text-xs bg-cyan-500/20 text-cyan-300 px-3 py-1 rounded-full font-bold">
-                  HD 1080p
-                </span>
-              </div>
 
-              {/* Center Play Button & Poster */}
-              <div className="flex flex-col items-center justify-center space-y-3 z-10">
-                <div 
-                  onClick={playLessonDemoMelody}
-                  className="w-20 h-20 rounded-full bg-gradient-to-tr from-emerald-400 to-cyan-400 flex items-center justify-center text-black cursor-pointer hover:scale-110 active:scale-95 transition-all shadow-xl shadow-cyan-500/30 glow"
-                >
-                  {isPlayingDemo ? <Square size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" className="ml-1" />}
-                </div>
-                <p className="text-xs font-bold text-slate-300 bg-black/60 px-4 py-1.5 rounded-full border border-white/10">
-                  {isPlayingDemo ? 'Tocando áudio da lição...' : 'Clique para ouvir o trecho prático da aula'}
-                </p>
-              </div>
-
-              {/* Bottom Scrub Bar & Controls */}
-              <div className="z-10 bg-black/70 backdrop-blur-md p-3 rounded-2xl border border-white/10 space-y-2">
-                <div className="flex items-center gap-3">
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={videoProgress}
-                    onChange={(e) => setVideoProgress(Number(e.target.value))}
-                    className="flex-1 accent-cyan-400 cursor-pointer h-1.5 bg-white/20 rounded"
-                  />
-                  <span className="text-[11px] font-mono text-slate-300 font-bold">
-                    {Math.floor((videoProgress / 100) * 14)}:32 / {activeLesson.duration}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center text-xs">
-                  <div className="flex items-center gap-2">
-                    <button 
-                      onClick={playLessonDemoMelody}
-                      className="text-cyan-400 hover:text-white font-bold"
-                    >
-                      {isPlayingDemo ? 'Pausar Áudio' : 'Ouvir Frase'}
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-slate-400 text-[10px]">Velocidade:</span>
-                    {[0.75, 1, 1.25].map((speed) => (
-                      <button
-                        key={speed}
-                        onClick={() => setPlaybackSpeed(speed)}
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          playbackSpeed === speed ? 'bg-cyan-500 text-black' : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        {speed}x
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Lesson Title & Module Info */}
-            <div>
-              <div className="flex items-center gap-2 text-xs font-bold text-cyan-400 mb-1">
-                <span>{instrument.name}</span> • <span>Nível: {activeLesson.level}</span> • <span>Material de estudos Tutti</span>
-              </div>
-              <h1 className="text-3xl font-syne font-black text-white mb-2">{activeLesson.title}</h1>
-              <p className="text-sm text-slate-300 leading-relaxed">{activeLesson.summary}</p>
-            </div>
-
-            {/* Lesson Sub-tabs */}
-            <div className="space-y-4">
-              <div className="flex gap-2 border-b border-white/10 pb-2">
-                {[
-                  { id: 'video', label: '📖 Pontos Chave' },
-                  { id: 'tab', label: '🎼 Tablatura & Cifras' },
-                  { id: 'exercises', label: `✅ Exercícios (${completedTaskIds.length}/${activeLesson.practiceTasks.length})` },
-                  { id: 'maestro', label: '🤖 Maestro IA' },
-                ].map(tab => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id as any)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                      activeTab === tab.id
-                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50'
-                        : 'text-slate-400 hover:text-white hover:bg-white/5'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Tab: Pontos Chave */}
-              {activeTab === 'video' && (
-                <div className="bg-[#131722] p-5 rounded-2xl border border-white/10 space-y-3">
-                  <h4 className="font-syne font-bold text-white text-base">Orientações do Professor</h4>
-                  <ul className="space-y-2">
-                    {activeLesson.keyPoints.map((pt, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-300">
-                        <div className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
-                          {idx + 1}
-                        </div>
-                        <span>{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Tab: Tablatura / Cifras */}
-              {activeTab === 'tab' && (
-                <div className="bg-[#131722] p-5 rounded-2xl border border-white/10 space-y-4">
-                  <div className="flex justify-between items-center">
-                    <h4 className="font-syne font-bold text-white text-base">Digitação & Acordes</h4>
+                {!isApprovedTeacher && (
+                  <div className="mt-6 z-10 flex flex-col sm:flex-row items-center gap-3">
                     <button
-                      onClick={playLessonDemoMelody}
-                      className="px-3 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 text-xs font-bold flex items-center gap-1.5"
+                      onClick={openPlansModal}
+                      className="px-6 py-3.5 rounded-2xl font-syne font-black text-xs bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 text-slate-950 hover:opacity-95 transition-all shadow-xl shadow-amber-500/25 flex items-center gap-2 cursor-pointer active:scale-95"
                     >
-                      <Volume2 size={14} /> Ouvir Digitação
+                      <Sparkles size={16} />
+                      <span>Conhecer Planos & Assinar ({activeAccess.requiredPlansLabel})</span>
                     </button>
                   </div>
-                  <div className="bg-[#0b0d14] p-4 rounded-xl border border-white/10 font-mono text-cyan-400 text-sm whitespace-pre-wrap">
-                    {activeLesson.tabSnippet}
+                )}
+              </div>
+
+              {/* Notice card */}
+              <div className="bg-[#131722] p-6 rounded-3xl border border-white/10 space-y-3 text-center sm:text-left">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <h3 className="font-syne font-bold text-white text-base">
+                      Acesso Exclusivo para Assinantes Tutti
+                    </h3>
+                    <p className="text-xs text-slate-400 max-w-xl leading-relaxed">
+                      É necessária a assinatura {activeAccess.requiredPlansLabel} para acessar o conteúdo, assistir aos vídeos em alta definição e praticar com os exercícios interativos.
+                    </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {activeLesson.chords.map((ch, idx) => (
-                      <span key={idx} className="px-3 py-1 rounded-xl bg-white/5 text-slate-200 text-xs font-bold border border-white/10">
-                        {ch}
-                      </span>
-                    ))}
-                  </div>
+                  {!isApprovedTeacher && (
+                    <button
+                      onClick={openPlansModal}
+                      className="px-4 py-2.5 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 text-violet-300 hover:text-white border border-violet-400/40 text-xs font-bold transition-all flex items-center justify-center gap-2 flex-shrink-0 cursor-pointer"
+                    >
+                      <Sparkles size={14} className="text-amber-300" />
+                      <span>Ver Opções de Assinatura</span>
+                    </button>
+                  )}
                 </div>
-              )}
-
-              {/* Tab: Exercícios */}
-              {activeTab === 'exercises' && (
-                <div className="bg-[#131722] p-5 rounded-2xl border border-white/10 space-y-3">
-                  <h4 className="font-syne font-bold text-white text-base">Desafios de Fixação</h4>
-                  <div className="space-y-2">
-                    {activeLesson.practiceTasks.map((task) => {
-                      const isDone = completedTaskIds.includes(task.id);
-                      return (
-                        <div
-                          key={task.id}
-                          onClick={() => toggleTask(task.id)}
-                          className={`p-3.5 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
-                            isDone
-                              ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
-                              : 'bg-[#0b0d14] border-white/10 text-slate-300 hover:border-white/20'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${isDone ? 'bg-emerald-400 text-black' : 'border border-white/20'}`}>
-                              {isDone && <Check size={16} />}
-                            </div>
-                            <span className={`text-sm ${isDone ? 'line-through text-slate-400' : 'font-medium'}`}>
-                              {task.text}
-                            </span>
-                          </div>
-                          <span className="text-xs font-bold text-cyan-400">+25 XP</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+              </div>
+            </div>
+          ) : (
+            /* UNLOCKED STATE */
+            <div className="lg:col-span-2 space-y-6">
+              {/* Video / Interactive Player */}
+              {activeYoutubeEmbedUrl ? (
+                <div className="aspect-video bg-[#0b0d14] rounded-3xl border border-cyan-500/30 overflow-hidden shadow-2xl">
+                  <iframe
+                    src={activeYoutubeEmbedUrl}
+                    title={activeLesson.title}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
                 </div>
-              )}
+              ) : activeVideoFileUrl ? (
+                <div className="aspect-video bg-[#0b0d14] rounded-3xl border border-cyan-500/30 overflow-hidden shadow-2xl">
+                  <video
+                    src={activeVideoFileUrl}
+                    controls
+                    className="w-full h-full object-contain bg-black"
+                  />
+                </div>
+              ) : (
+                <div className="aspect-video bg-[#0b0d14] rounded-3xl border border-cyan-500/30 overflow-hidden relative shadow-2xl flex flex-col justify-between p-6">
+                  <div className="flex justify-between items-center z-10">
+                    <span className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-xs font-bold text-white border border-white/10 flex items-center gap-1.5">
+                      <span>{instrument.emoji}</span> {activeLesson.module}
+                    </span>
+                    <span className="text-xs bg-cyan-500/20 text-cyan-300 px-3 py-1 rounded-full font-bold">
+                      {activeLesson.accessType === 'gratuita' ? 'Aula Gratuita' : 'HD 1080p'}
+                    </span>
+                  </div>
 
-              {/* Tab: Maestro IA */}
-              {activeTab === 'maestro' && (
-                <MaestroPanel
-                  currentInstrument={instrument.name}
-                  currentLessonContext={`${activeLesson.title} (${activeLesson.module})`}
-                  compact
-                />
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Sidebar: Lessons Playlist */}
-        <div className="space-y-6">
-          <div className="bg-[#131722] border border-white/10 rounded-3xl p-6 shadow-xl space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="font-syne font-black text-xl text-white">Trilha de Aulas</h3>
-              <span className="text-xs bg-cyan-500/10 text-cyan-400 font-bold px-2.5 py-1 rounded-full">
-                {lessons.length} aulas
-              </span>
-            </div>
-
-            <div className="space-y-2.5">
-              {lessons.map((lesson, idx) => {
-                const isActive = activeLesson.id === lesson.id;
-                return (
-                  <button
-                    key={lesson.id}
-                    onClick={() => setActiveLesson(lesson)}
-                    className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-start gap-3 ${
-                      isActive
-                        ? 'bg-cyan-500/10 border-cyan-400 text-white shadow-md shadow-cyan-500/10'
-                        : 'bg-[#0b0d14] border-white/10 text-slate-300 hover:border-white/20'
-                    }`}
-                  >
-                    <div className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black flex-shrink-0 mt-0.5 ${
-                      isActive ? 'bg-cyan-400 text-black' : 'bg-white/10 text-slate-400'
-                    }`}>
-                      {!hasActiveSubscription ? <Lock size={12} className="text-amber-400" /> : idx + 1}
+                  {/* Center Play Button & Poster */}
+                  <div className="flex flex-col items-center justify-center space-y-3 z-10">
+                    <div
+                      onClick={playLessonDemoMelody}
+                      className="w-20 h-20 rounded-full bg-gradient-to-tr from-emerald-400 to-cyan-400 flex items-center justify-center text-black cursor-pointer hover:scale-110 active:scale-95 transition-all shadow-xl shadow-cyan-500/30 glow"
+                    >
+                      {isPlayingDemo ? <Square size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" className="ml-1" />}
                     </div>
-                    <div className="flex-1">
-                      <div className="text-sm font-bold line-clamp-1">{lesson.title}</div>
-                      <div className="text-xs text-slate-400 flex items-center gap-2 mt-1">
-                        <Clock size={12} /> {lesson.duration} • <span className="text-cyan-400">{lesson.level}</span>
-                        {!hasActiveSubscription && (
-                          <span className="text-[10px] text-amber-400 font-bold ml-auto">Bloqueada</span>
-                        )}
+                    <p className="text-xs font-bold text-slate-300 bg-black/60 px-4 py-1.5 rounded-full border border-white/10">
+                      {isPlayingDemo ? 'Tocando áudio da lição...' : 'Clique para ouvir o trecho prático da aula'}
+                    </p>
+                  </div>
+
+                  {/* Bottom Scrub Bar & Controls */}
+                  <div className="z-10 bg-black/70 backdrop-blur-md p-3 rounded-2xl border border-white/10 space-y-2">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={videoProgress}
+                        onChange={(e) => setVideoProgress(Number(e.target.value))}
+                        className="flex-1 accent-cyan-400 cursor-pointer h-1.5 bg-white/20 rounded"
+                      />
+                      <span className="text-[11px] font-mono text-slate-300 font-bold">
+                        {Math.floor((videoProgress / 100) * 14)}:32 / {activeLesson.duration || '15:00'}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center text-xs">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={playLessonDemoMelody}
+                          className="text-cyan-400 hover:text-white font-bold cursor-pointer"
+                        >
+                          {isPlayingDemo ? 'Pausar Áudio' : 'Ouvir Frase'}
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-slate-400 text-[10px]">Velocidade:</span>
+                        {speedChoices.map((speed) => (
+                          <button
+                            key={speed}
+                            onClick={() => setPlaybackSpeed(speed)}
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                              playbackSpeed === speed ? 'bg-cyan-500 text-black' : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {speed}x
+                          </button>
+                        ))}
                       </div>
                     </div>
-                  </button>
-                );
-              })}
-            </div>
+                  </div>
+                </div>
+              )}
 
-            {/* Pro Upgrade Box */}
-            <div className="p-4 rounded-2xl bg-gradient-to-tr from-cyan-950/60 to-violet-950/60 border border-cyan-500/20 text-center space-y-2 mt-4">
-              <Sparkles className="mx-auto text-cyan-400" size={20} />
-              <div className="text-sm font-bold text-white">Desbloqueie +80 Aulas Avançadas</div>
-              <p className="text-xs text-slate-400">
-                Acesso irrestrito a masterclasses internacionais, acompanhamentos em áudio e mentoria com o Maestro IA.
-              </p>
-              <button
-                onClick={openPlansModal}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer shadow-md"
-              >
-                Conhecer Assinatura Tutti Pro
-              </button>
+              {(activeAudioDemoUrl || activeExternalVideoUrl || activeLesson.pdfUrl) && (
+                <div className="bg-[#131722] p-4 rounded-2xl border border-white/10 flex flex-wrap items-center justify-between gap-3">
+                  {activeAudioDemoUrl && (
+                    <audio controls src={activeAudioDemoUrl} className="h-9 flex-1 min-w-[200px]" />
+                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeExternalVideoUrl && (
+                      <a
+                        href={activeExternalVideoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-cyan-300 border border-cyan-500/30 text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <ExternalLink size={14} />
+                        <span>Abrir Vídeo Externo</span>
+                      </a>
+                    )}
+                    {activeLesson.pdfUrl && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenLessonPdf(activeLesson)}
+                        className="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FileText size={14} />
+                        <span>Abrir PDF da Aula</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Lesson Title & Module Info */}
+              <div>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-cyan-400 mb-1">
+                  <span>{instrument.name}</span> • <span>Nível: {activeLesson.level}</span> • <span>{activeLesson.module}</span>
+                  {activeLesson.teacher && <span>• Prof. {activeLesson.teacher}</span>}
+                </div>
+                <h1 className="text-3xl font-syne font-black text-white mb-2">{activeLesson.title}</h1>
+                <p className="text-sm text-slate-300 leading-relaxed">{activeLesson.summary}</p>
+              </div>
+
+              {/* Lesson Sub-tabs */}
+              <div className="space-y-4">
+                <div className="flex gap-2 border-b border-white/10 pb-2 overflow-x-auto no-scrollbar">
+                  {[
+                    { id: 'video', label: '📖 Pontos Chave' },
+                    { id: 'tab', label: '🎼 Tablatura & Cifras' },
+                    { id: 'exercises', label: `✅ Exercícios (${completedTaskIds.length}/${activeLesson.practiceTasks.length})` },
+                    { id: 'maestro', label: '🤖 Maestro IA' },
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id as any)}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                        activeTab === tab.id
+                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Tab: Pontos Chave */}
+                {activeTab === 'video' && (
+                  <div className="bg-[#131722] p-5 rounded-2xl border border-white/10 space-y-4">
+                    <h4 className="font-syne font-bold text-white text-base">Orientações do Professor</h4>
+                    {activeLesson.guidanceText && (
+                      <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line">
+                        {activeLesson.guidanceText}
+                      </p>
+                    )}
+                    {activeLesson.pedagogicalObjectives && (
+                      <div className="p-3.5 rounded-xl bg-[#0b0d14] border border-white/10 text-xs text-slate-300">
+                        <strong className="text-cyan-300 block mb-1">Objetivos Pedagógicos:</strong>
+                        {activeLesson.pedagogicalObjectives}
+                      </div>
+                    )}
+                    {activeLesson.keyPoints.length > 0 && (
+                      <ul className="space-y-2">
+                        {activeLesson.keyPoints.map((pt, idx) => (
+                          <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-300">
+                            <div className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
+                              {idx + 1}
+                            </div>
+                            <span>{pt}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {activeLesson.additionalLinks.length > 0 && (
+                      <div className="pt-2 border-t border-white/10 flex flex-wrap gap-2">
+                        {activeLesson.additionalLinks.map((lnk, idx) => (
+                          <a
+                            key={`${lnk.url}_${idx}`}
+                            href={lnk.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-cyan-300 text-xs font-semibold flex items-center gap-1.5 border border-white/10"
+                          >
+                            <LinkIcon size={12} />
+                            <span>{lnk.label}</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Tab: Tablatura / Cifras */}
+                {activeTab === 'tab' && (
+                  <div className="bg-[#131722] p-5 rounded-2xl border border-white/10 space-y-4">
+                    <div className="flex justify-between items-center">
+                      <h4 className="font-syne font-bold text-white text-base">Digitação & Acordes</h4>
+                      <button
+                        onClick={playLessonDemoMelody}
+                        className="px-3 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Volume2 size={14} /> Ouvir Digitação
+                      </button>
+                    </div>
+                    <div className="bg-[#0b0d14] p-4 rounded-xl border border-white/10 font-mono text-cyan-400 text-sm whitespace-pre-wrap">
+                      {activeLesson.tabSnippet || 'Consulte a partitura ou os acordes abaixo para praticar esta lição.'}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {activeLesson.chords.map((ch, idx) => (
+                        <span key={idx} className="px-3 py-1 rounded-xl bg-white/5 text-slate-200 text-xs font-bold border border-white/10">
+                          {ch}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Tab: Exercícios */}
+                {activeTab === 'exercises' && (
+                  <div className="bg-[#131722] p-5 rounded-2xl border border-white/10 space-y-3">
+                    <h4 className="font-syne font-bold text-white text-base">Desafios de Fixação</h4>
+                    <div className="space-y-2">
+                      {activeLesson.practiceTasks.map((task) => {
+                        const isDone = completedTaskIds.includes(task.id);
+                        return (
+                          <div
+                            key={task.id}
+                            onClick={() => toggleTask(task.id)}
+                            className={`p-3.5 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                              isDone
+                                ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                                : 'bg-[#0b0d14] border-white/10 text-slate-300 hover:border-white/20'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${isDone ? 'bg-emerald-400 text-black' : 'border border-white/20'}`}>
+                                {isDone && <Check size={16} />}
+                              </div>
+                              <span className={`text-sm ${isDone ? 'line-through text-slate-400' : 'font-medium'}`}>
+                                {task.text}
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-cyan-400">+25 XP</span>
+                          </div>
+                        );
+                      })}
+                      {activeLesson.practiceTasks.length === 0 && (
+                        <p className="text-xs text-slate-400">Nenhum exercício cadastrado para esta aula ainda.</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Tab: Maestro IA */}
+                {activeTab === 'maestro' && (
+                  <MaestroPanel
+                    currentInstrument={instrument.name}
+                    currentLessonContext={`${activeLesson.title} (${activeLesson.module})`}
+                    compact
+                  />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Sidebar: Lessons Playlist */}
+          <div className="space-y-6">
+            <div className="bg-[#131722] border border-white/10 rounded-3xl p-6 shadow-xl space-y-4">
+              <div className="flex justify-between items-center">
+                <h3 className="font-syne font-black text-xl text-white">Trilha de Aulas</h3>
+                <span className="text-xs bg-cyan-500/10 text-cyan-400 font-bold px-2.5 py-1 rounded-full">
+                  {lessons.length} {lessons.length === 1 ? 'aula' : 'aulas'}
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {lessons.map((lesson, idx) => {
+                  const isActive = activeLesson.id === lesson.id;
+                  const ev = evaluateLessonAccess({
+                    lesson,
+                    userRole: profile?.role,
+                    approvalStatus: profile?.approvalStatus,
+                    userPlan: effectiveBackendPlan,
+                    hasActiveSubscription: hasVerifiedSubscription,
+                  });
+                  return (
+                    <button
+                      key={lesson.id}
+                      onClick={() => {
+                        setActiveLesson(lesson);
+                        setCompletedTaskIds([]);
+                      }}
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-start gap-3 cursor-pointer ${
+                        isActive
+                          ? 'bg-cyan-500/10 border-cyan-400 text-white shadow-md shadow-cyan-500/10'
+                          : 'bg-[#0b0d14] border-white/10 text-slate-300 hover:border-white/20'
+                      }`}
+                    >
+                      <div className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black flex-shrink-0 mt-0.5 ${
+                        isActive ? 'bg-cyan-400 text-black' : 'bg-white/10 text-slate-400'
+                      }`}>
+                        {!ev.unlocked ? <Lock size={12} className="text-amber-400" /> : idx + 1}
+                      </div>
+                      <div className="flex-1">
+                        <div className="text-sm font-bold line-clamp-1">{lesson.title}</div>
+                        <div className="text-xs text-slate-400 flex items-center gap-2 mt-1">
+                          <Clock size={12} /> {lesson.duration || '15:00'} • <span className="text-cyan-400">{lesson.level}</span>
+                          {!ev.unlocked && (
+                            <span className="text-[10px] text-amber-400 font-bold ml-auto">Bloqueada</span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Pro Upgrade Box */}
+              {!isApprovedTeacher && !hasVerifiedSubscription && (
+                <div className="p-4 rounded-2xl bg-gradient-to-tr from-cyan-950/60 to-violet-950/60 border border-cyan-500/20 text-center space-y-2 mt-4">
+                  <Sparkles className="mx-auto text-cyan-400" size={20} />
+                  <div className="text-sm font-bold text-white">Desbloqueie +80 Aulas Avançadas</div>
+                  <p className="text-xs text-slate-400">
+                    Acesso irrestrito a masterclasses internacionais, acompanhamentos em áudio e mentoria com o Maestro IA.
+                  </p>
+                  <button
+                    onClick={openPlansModal}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer shadow-md"
+                  >
+                    Conhecer Assinatura Tutti Pro
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
@@ -1286,6 +1537,7 @@ const PartiturasPage: React.FC = () => {
       openSheetViewer(mapDbPartituraToSheetMusic(item), {
         pdfUrl: resolved.url,
         isPaidProtected: resolved.protected || item.categoria === 'paga',
+        onRefreshUrl: async () => (await resolvePartituraPdfUrl(item)).url,
       });
     } catch (err: any) {
       showToast(err?.message || 'Esta partitura é protegida. Adquira para liberar.');
@@ -1707,18 +1959,6 @@ interface StudentLesson {
   instructor: string;
 }
 
-// 5. AGENDA DE AULA PAGE (Item 21: Agenda do Aluno com Google Meet)
-interface StudentLesson {
-  id: string;
-  studentName: string;
-  instrument: string;
-  topic: string;
-  date: string;
-  time: string;
-  googleMeetUrl: string;
-  instructor: string;
-}
-
 const AgendaPage: React.FC = () => {
   const { showToast, openPlansModal } = useAppRouter();
   const { user, profile } = useAuth();
@@ -1912,7 +2152,6 @@ const AgendaPage: React.FC = () => {
     </div>
   );
 };
-
 
 
 // 7. LOJA PAGE (Reativada e conectada ao Supabase public.produtos_loja + Galeria de Fotos)
@@ -2812,13 +3051,7 @@ export default function App() {
   // Sync initial path with window.location.pathname so F5 refresh preserves the current page
   const [currentPath, setCurrentPath] = useState<string>(() => {
     if (typeof window !== 'undefined') {
-      const p = window.location.pathname === '/comunidade' ? '/' : window.location.pathname;
-      const validPaths = [
-        '/', '/aulas', '/partituras', '/estudio', '/agenda', 
-        '/loja', '/perfil', '/auth', '/login', 
-        '/admin', '/professor', '/aluno'
-      ];
-      if (validPaths.includes(p)) return p;
+      return normalizeAppPath(window.location.pathname);
     }
     return '/';
   });
@@ -2840,6 +3073,7 @@ export default function App() {
     sheet: SheetMusic;
     pdfUrl?: string | null;
     isPaidProtected?: boolean;
+    onRefreshUrl?: () => Promise<string | null | void>;
   } | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -2849,7 +3083,7 @@ export default function App() {
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => {
     const initial = new Set<string>(['/']);
     if (typeof window !== 'undefined') {
-      initial.add(window.location.pathname || '/');
+      initial.add(normalizeAppPath(window.location.pathname));
     }
     return initial;
   });
@@ -2878,7 +3112,7 @@ export default function App() {
   // Listen to browser Back / Forward buttons (popstate)
   useEffect(() => {
     const handlePopState = () => {
-      const p = window.location.pathname || '/';
+      const p = normalizeAppPath(window.location.pathname);
       const params: Record<string, string> = {};
       new URLSearchParams(window.location.search).forEach((val, key) => {
         params[key] = val;
@@ -2926,6 +3160,7 @@ export default function App() {
 
   // Persistent navigation: saves scroll, retains page instances in DOM, syncs browser URL
   const navigate = useCallback((path: string, params: Record<string, string> = {}) => {
+    const normalizedPath = normalizeAppPath(path);
     // 1. Save scroll position of current tab
     setCurrentPath(prevPath => {
       tabScrollPositions.current[prevPath] = window.scrollY;
@@ -2935,20 +3170,20 @@ export default function App() {
     // 2. Mark new tab as visited
     setVisitedTabs(prev => {
       const next = new Set(prev);
-      next.add(path);
+      next.add(normalizedPath);
       return next;
     });
 
     // 3. Switch current path and params
-    setCurrentPath(path);
+    setCurrentPath(normalizedPath);
     setQueryParams(params);
 
     // 4. Update browser URL history without reloading page
     try {
       const qs = Object.keys(params).length > 0 ? '?' + new URLSearchParams(params).toString() : '';
-      const fullUrl = path + qs;
+      const fullUrl = normalizedPath + qs;
       if (window.location.pathname + window.location.search !== fullUrl) {
-        window.history.pushState({ path, params }, '', fullUrl);
+        window.history.pushState({ path: normalizedPath, params }, '', fullUrl);
       }
     } catch {
       // In case iframe restricts pushState
@@ -2956,7 +3191,7 @@ export default function App() {
 
     // 5. Restore scroll position of target tab
     requestAnimationFrame(() => {
-      const targetY = tabScrollPositions.current[path] ?? 0;
+      const targetY = tabScrollPositions.current[normalizedPath] ?? 0;
       window.scrollTo({ top: targetY, behavior: 'instant' });
     });
   }, []);
@@ -3003,12 +3238,17 @@ export default function App() {
     openTuner: () => setIsTunerOpen(true),
     openSheetViewer: (
       sheet: SheetMusic,
-      options?: { pdfUrl?: string | null; isPaidProtected?: boolean }
+      options?: {
+        pdfUrl?: string | null;
+        isPaidProtected?: boolean;
+        onRefreshUrl?: () => Promise<string | null | void>;
+      }
     ) =>
       setActiveSheetModal({
         sheet,
         pdfUrl: options?.pdfUrl ?? sheet.pdfUrl ?? null,
         isPaidProtected: options?.isPaidProtected ?? sheet.categoria === 'paga',
+        onRefreshUrl: options?.onRefreshUrl,
       }),
     openAuthModal: () => setIsAuthModalOpen(true),
     openPlansModal: () => setIsPlansModalOpen(true),
@@ -3049,7 +3289,7 @@ export default function App() {
       <SubscriptionSync setUserPlan={setUserPlan} />
       <RouterContext.Provider value={contextValue}>
 
-        <div className={`min-h-screen ${theme === 'light' ? 'bg-[#f8fafc] text-slate-900' : 'bg-[#0b0d14] text-slate-100'} flex flex-col pt-20 pb-20 xl:pb-8 selection:bg-cyan-500 selection:text-black transition-colors duration-300`}>
+        <div className={`min-h-screen ${theme === 'light' ? 'bg-[#faf6f0] text-slate-900' : 'bg-[#0b0d14] text-slate-100'} flex flex-col pt-20 pb-20 xl:pb-8 selection:bg-cyan-500 selection:text-black transition-colors duration-300`}>
           <Header />
           
           <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -3170,6 +3410,7 @@ export default function App() {
             sheet={activeSheetModal?.sheet ?? null}
             pdfUrl={activeSheetModal?.pdfUrl ?? activeSheetModal?.sheet?.pdfUrl ?? null}
             isPaidProtected={activeSheetModal?.isPaidProtected ?? false}
+            onRefreshUrl={activeSheetModal?.onRefreshUrl}
             isOpen={!!activeSheetModal}
             onClose={() => setActiveSheetModal(null)}
           />
@@ -3198,7 +3439,7 @@ export default function App() {
 
           {/* Toast Alert */}
           {toastMessage && (
-            <div className="fixed bottom-20 xl:bottom-8 right-6 z-50 bg-[#131722] border border-cyan-400 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 glow animate-in slide-in-from-bottom-5">
+            <div className="fixed bottom-20 xl:bottom-8 right-6 z-50 bg-[#131722] border border-cyan-400 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 glow animate-in slide-in-from-bottom-5 modal-dark">
               <Sparkles size={18} className="text-cyan-400" />
               <span className="text-xs font-bold">{toastMessage}</span>
             </div>

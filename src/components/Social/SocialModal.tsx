@@ -77,7 +77,7 @@ export const SocialModal: React.FC<SocialModalProps> = ({ isOpen, onClose }) => 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl bg-[#0b0d14] text-slate-100 border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 overflow-hidden my-auto">
+      <div className="relative w-full max-w-2xl bg-[#0b0d14] text-slate-100 border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 overflow-hidden my-auto modal-dark">
         {/* Glow Effects */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-40 bg-gradient-to-r from-cyan-500/20 via-violet-500/20 to-emerald-500/20 rounded-full blur-[80px] pointer-events-none" />
 

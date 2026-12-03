@@ -34,13 +34,15 @@ import {
   fetchPublishedPartituras,
   fetchUnlockedPartituraIds,
   resolvePartituraPdfUrl,
-  createPaidSheetCheckout,
   DbConjuntoPartituras,
   fetchPublishedConjuntos,
-  createBundleCheckout
 } from '../../services/partiturasService';
 import { SheetViewerModal } from '../SheetMusic/SheetViewerModal';
 import { SheetMusic } from '../../data/musicData';
+
+const MEET_URL_PATTERN = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/;
+const isValidMeetUrl = (url?: string | null): url is string =>
+  Boolean(url && MEET_URL_PATTERN.test(url.trim()));
 
 export interface StudentPanelProps {
   onLogoutToAuth?: () => void;
@@ -70,7 +72,12 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
   const [sheetBundles, setSheetBundles] = useState<DbConjuntoPartituras[]>([]);
   const [unlockedSheetIds, setUnlockedSheetIds] = useState<Set<string>>(new Set());
   const [openingSheetId, setOpeningSheetId] = useState<string | null>(null);
-  const [activeViewer, setActiveViewer] = useState<{ sheet: SheetMusic; pdfUrl: string | null; isPaidProtected: boolean } | null>(null);
+  const [activeViewer, setActiveViewer] = useState<{
+    sheet: SheetMusic;
+    pdfUrl: string | null;
+    isPaidProtected: boolean;
+    onRefreshUrl?: () => Promise<string | null | void>;
+  } | null>(null);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -197,6 +204,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
         sheet: toSheetMusic(item),
         pdfUrl: url,
         isPaidProtected: isProtected,
+        onRefreshUrl: async () => (await resolvePartituraPdfUrl(item)).url,
       });
     } catch (err: any) {
       showToast(err?.message || 'Não foi possível abrir o PDF desta partitura.');
@@ -205,15 +213,9 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
     }
   };
 
-  const handleBuyPaidPartitura = async (item: DbPartitura) => {
-    try {
-      setOpeningSheetId(item.id);
-      const { url } = await createPaidSheetCheckout(item.id);
-      window.location.href = url;
-    } catch (err: any) {
-      showToast(err?.message || 'Não foi possível iniciar o pagamento.');
-      setOpeningSheetId(null);
-    }
+  const handleBuyPaidPartitura = (_item: DbPartitura) => {
+    showToast('Todas as partituras exclusivas estão incluídas no Tutti Pro Vitalício.');
+    setIsPlansModalOpen(true);
   };
 
   const handleLogout = async () => {
@@ -384,7 +386,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
                     <span>Aulas Agendadas</span>
                     <Calendar className="w-4 h-4 text-amber-400" />
                   </div>
-                  <div className="text-3xl font-serif font-bold text-white mt-3">{user?.id && bookingSnapshot?.verified && bookingSnapshot.ownerId === user.id ? visibleStudentBookings.length : '—'}</div>
+                  <div className="text-3xl font-serif font-bold text-white mt-3">{user?.id && bookingSnapshot?.ownerId === user.id && bookingSnapshot?.verified ? visibleStudentBookings.length : '—'}</div>
                   <p className="text-xs text-slate-400 mt-1">Encontros com professores</p>
                 </div>
 
@@ -440,16 +442,23 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
                       )}
                     </div>
 
-                    <a
-                      href={visibleStudentBookings[0].link_meet || 'https://meet.google.com/new'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition"
-                    >
-                      <Video className="w-4 h-4" />
-                      Entrar no Google Meet
-                      <ExternalLink className="w-3.5 h-3.5 ml-1" />
-                    </a>
+                    {isValidMeetUrl(visibleStudentBookings[0].link_meet) ? (
+                      <a
+                        href={visibleStudentBookings[0].link_meet.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition"
+                      >
+                        <Video className="w-4 h-4" />
+                        Entrar no Google Meet
+                        <ExternalLink className="w-3.5 h-3.5 ml-1" />
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-xs font-semibold">
+                        <Clock className="w-4 h-4 text-amber-400" />
+                        Aguardando link do professor
+                      </span>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -494,7 +503,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
                               <div className="min-w-0">
                                 <p className="text-sm font-semibold text-white truncate">{mat.titulo}</p>
                                 <p className="text-xs text-slate-400 truncate">
-                                  {mat.compositor} • {mat.instrumento} • {isPaid ? (isUnlocked ? 'Paga (Liberada)' : `R$ ${Number(mat.preco || 0).toFixed(2).replace('.', ',')}`) : 'Gratuita'}
+                                  {mat.compositor} • {mat.instrumento} • {isPaid ? (isUnlocked ? 'Pro • Liberada' : 'Exclusiva • Tutti Pro') : 'Gratuita'}
                                 </p>
                               </div>
                             </div>
@@ -514,7 +523,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
                                 onClick={() => handleBuyPaidPartitura(mat)}
                                 className="text-xs font-mono text-amber-300 hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
                               >
-                                <Lock className="w-3 h-3" /> Adquirir
+                                <Lock className="w-3 h-3" /> Tutti Pro
                               </button>
                             )}
                           </div>
@@ -549,13 +558,21 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
           {/* TAB: MINHAS AULAS */}
           {activeTab === 'aulas' && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-bold text-white font-serif">Minhas Aulas Gravadas e Ao Vivo</h2>
                   <p className="text-xs text-slate-400 mt-1">
                     Conecte-se às salas de aula ao vivo ou revise o cronograma de aprendizado.
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/aulas')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-bold transition self-start sm:self-auto cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>Explorar Catálogo de Aulas</span>
+                </button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -579,16 +596,23 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
                       )}
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between">
-                      <a
-                        href={aula.link_meet || 'https://meet.google.com/new'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-md transition"
-                      >
-                        <Video className="w-3.5 h-3.5" />
-                        Acessar Google Meet
-                      </a>
+                    <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between gap-2">
+                      {isValidMeetUrl(aula.link_meet) ? (
+                        <a
+                          href={aula.link_meet.trim()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-md transition"
+                        >
+                          <Video className="w-3.5 h-3.5" />
+                          Acessar Google Meet
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                          <Clock className="w-3.5 h-3.5 text-amber-400" />
+                          Aguardando link do professor
+                        </span>
+                      )}
                       <span className="text-xs text-emerald-400 flex items-center gap-1">
                         <CheckCircle className="w-3 h-3" /> Confirmada
                       </span>
@@ -650,14 +674,18 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
                           </span>
                         </td>
                         <td className="p-4">
-                          <a
-                            href={m.link_meet || 'https://meet.google.com/new'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-cyan-400 hover:underline flex items-center gap-1"
-                          >
-                            <Video className="w-3.5 h-3.5" /> Acessar Link
-                          </a>
+                          {isValidMeetUrl(m.link_meet) ? (
+                            <a
+                              href={m.link_meet.trim()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-cyan-400 hover:underline flex items-center gap-1"
+                            >
+                              <Video className="w-3.5 h-3.5" /> Acessar Link
+                            </a>
+                          ) : (
+                            <span className="text-xs text-slate-400">Aguardando link do professor</span>
+                          )}
                         </td>
                         <td className="p-4 text-right">
                           <button
@@ -712,22 +740,18 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
 
               {sheetBundles.length > 0 && (
                 <section className="rounded-2xl border border-amber-400/20 bg-amber-500/5 p-5 space-y-3">
-                  <h3 className="text-sm font-bold text-amber-300">Conjuntos de Partituras</h3>
+                  <h3 className="text-sm font-bold text-amber-300">Coleções incluídas no Tutti Pro Vitalício</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {sheetBundles.map(bundle => (
                       <div key={bundle.id} className="rounded-xl bg-black/20 p-4 border border-white/10">
                         <h4 className="font-semibold text-white">{bundle.titulo}</h4>
                         <p className="text-xs text-slate-400 mt-1">{bundle.descricao || 'Coleção Tutti'}</p>
-                        <button type="button" className="mt-3 px-3 py-2 rounded-lg bg-amber-500 text-black text-xs font-bold"
-                          onClick={async () => {
-                            try {
-                              const url = await createBundleCheckout(bundle.id);
-                              window.location.assign(url);
-                            } catch (err: any) {
-                              showToast(err?.message || 'Pagamento indisponível.');
-                            }
-                          }}>
-                          Adquirir conjunto • R$ {bundle.preco.toFixed(2).replace('.', ',')}
+                        <button
+                          type="button"
+                          className="mt-3 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold cursor-pointer"
+                          onClick={() => setIsPlansModalOpen(true)}
+                        >
+                          Liberar com Tutti Pro
                         </button>
                       </div>
                     ))}
@@ -771,11 +795,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               isPaid ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'
                             }`}>
-                              {isPaid
-                                ? Number(item.preco || 0) > 0
-                                  ? `Paga • R$ ${Number(item.preco).toFixed(2).replace('.', ',')}`
-                                  : 'Exclusiva • Paga'
-                                : 'Gratuita'}
+                              {isPaid ? (isUnlocked ? 'Pro • Liberada' : 'Exclusiva • Tutti Pro') : 'Gratuita'}
                             </span>
                           </div>
                         </div>
@@ -796,28 +816,18 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
                             onClick={() => handleOpenPartitura(item)}
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500 text-cyan-300 hover:text-black text-xs font-semibold transition cursor-pointer"
                           >
-                            {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                            <span>Abrir / Baixar PDF</span>
+                            {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
+                            <span>Visualizar PDF</span>
                           </button>
                         ) : (
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => {
-                              if (Number(item.preco || 0) <= 0) {
-                                showToast('Esta partitura exclusiva é liberada por meio dos conjuntos de partituras.');
-                                return;
-                              }
-                              handleBuyPaidPartitura(item);
-                            }}
+                            onClick={() => handleBuyPaidPartitura(item)}
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-black text-xs font-bold transition cursor-pointer"
                           >
                             {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
-                            <span>
-                              {Number(item.preco || 0) > 0
-                                ? `Adquirir R$ ${Number(item.preco).toFixed(2).replace('.', ',')}`
-                                : 'Em Conjunto'}
-                            </span>
+                            <span>Desbloquear com Pro</span>
                           </button>
                         )}
                       </div>
@@ -983,6 +993,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({ onLogoutToAuth, onNa
           sheet={activeViewer.sheet}
           pdfUrl={activeViewer.pdfUrl}
           isPaidProtected={activeViewer.isPaidProtected}
+          onRefreshUrl={activeViewer.onRefreshUrl}
           isOpen={!!activeViewer}
           onClose={() => setActiveViewer(null)}
         />

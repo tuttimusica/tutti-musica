@@ -222,13 +222,13 @@ export const TunerModal: React.FC<TunerModalProps> = ({ isOpen, onClose }) => {
 
           {/* Needle / Deviation Meter */}
           <div className="mt-6 max-w-xs mx-auto">
-            <div className="flex justify-between text-[10px] text-slate-500 font-bold mb-1">
+            <div className="flex justify-between text-[10px] text-slate-400 font-bold mb-1">
               <span>-50¢ (Grave)</span>
-              <span className={`${Math.abs(detectedCents) < 5 ? 'text-emerald-500 dark:text-emerald-400 font-black' : 'text-slate-500'}`}>0 (Afinado)</span>
+              <span className={`${Math.abs(detectedCents) < 5 ? 'text-emerald-400 font-black' : 'text-slate-400'}`}>0 (Afinado)</span>
               <span>+50¢ (Agudo)</span>
             </div>
-            <div className="h-3.5 bg-slate-200 dark:bg-white/5 rounded-full overflow-hidden relative border border-slate-300 dark:border-white/10 shadow-inner">
-              <div className="absolute left-1/2 top-0 bottom-0 w-1 bg-slate-400 dark:bg-white/40 -translate-x-1/2 z-10"></div>
+            <div className="h-3.5 bg-white/10 rounded-full overflow-hidden relative border border-white/15 shadow-inner">
+              <div className="absolute left-1/2 top-0 bottom-0 w-1 bg-white/40 -translate-x-1/2 z-10"></div>
               {isMicListening && (
                 <div
                   className={`absolute top-0 bottom-0 w-3.5 rounded-full -translate-x-1/2 transition-all duration-100 ${
@@ -266,7 +266,7 @@ export const TunerModal: React.FC<TunerModalProps> = ({ isOpen, onClose }) => {
           </div>
 
           {micError && (
-            <p className="mt-3 text-xs text-amber-500 bg-amber-500/10 p-2 rounded-lg border border-amber-500/20">{micError}</p>
+            <p className="mt-3 text-xs text-amber-300 bg-amber-500/15 p-2 rounded-lg border border-amber-500/25">{micError}</p>
           )}
         </div>
 
@@ -284,7 +284,7 @@ export const TunerModal: React.FC<TunerModalProps> = ({ isOpen, onClose }) => {
               className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                 selectedInst === inst.id
                   ? 'bg-gradient-to-r from-emerald-400 to-cyan-400 text-black shadow-md font-black'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               {inst.label}
@@ -294,7 +294,7 @@ export const TunerModal: React.FC<TunerModalProps> = ({ isOpen, onClose }) => {
 
         {/* Strings / Pitch Generator list */}
         <div className="space-y-2">
-          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
             Tons de Referência Sonoros:
           </span>
           <div className="grid grid-cols-2 gap-2">
@@ -306,15 +306,15 @@ export const TunerModal: React.FC<TunerModalProps> = ({ isOpen, onClose }) => {
                   onClick={() => toggleReferenceTone(item.freq)}
                   className={`p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
                     isPlaying
-                      ? 'bg-cyan-500/20 border-cyan-400 text-cyan-600 dark:text-cyan-300 shadow-md shadow-cyan-500/10'
-                      : 'bg-[#0b0d14] border-white/10 text-slate-700 dark:text-slate-300 hover:border-cyan-400/30'
+                      ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-md shadow-cyan-500/10'
+                      : 'bg-[#0b0d14] border-white/10 text-slate-200 hover:border-cyan-400/30'
                   }`}
                 >
                   <div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{item.name}</div>
-                    <div className="text-sm font-bold font-syne text-slate-900 dark:text-white">{item.note} ({Math.round(item.freq)} Hz)</div>
+                    <div className="text-xs text-slate-400">{item.name}</div>
+                    <div className="text-sm font-bold font-syne text-white">{item.note} ({Math.round(item.freq)} Hz)</div>
                   </div>
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isPlaying ? 'bg-cyan-400 text-black' : 'bg-slate-200 dark:bg-white/5 text-slate-600 dark:text-slate-400'}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isPlaying ? 'bg-cyan-400 text-black' : 'bg-white/5 text-slate-300'}`}>
                     {isPlaying ? <Volume2 size={16} /> : <VolumeX size={16} />}
                   </div>
                 </button>

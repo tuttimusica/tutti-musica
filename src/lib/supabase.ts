@@ -6,8 +6,15 @@ function requiredSupabaseUrl(raw: unknown): string {
   if (typeof raw !== 'string' || !raw.trim()) throw new Error('SUPABASE_URL_NOT_CONFIGURED');
   const parsed = new URL(raw.trim());
   const normalizedPath = parsed.pathname.replace(/\/+$/, '');
-  const validPath = normalizedPath === '' || normalizedPath === '/rest/v1';
-  if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.supabase.co') || parsed.hostname.split('.').length !== 3 || !validPath || parsed.search || parsed.hash) {
+  const isAllowedPath = normalizedPath === '' || normalizedPath === '/rest/v1';
+  if (
+    parsed.protocol !== 'https:' ||
+    !parsed.hostname.endsWith('.supabase.co') ||
+    parsed.hostname.split('.').length !== 3 ||
+    !isAllowedPath ||
+    parsed.search ||
+    parsed.hash
+  ) {
     throw new Error('SUPABASE_URL_INVALID');
   }
   return parsed.origin;

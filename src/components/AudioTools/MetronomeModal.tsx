@@ -229,10 +229,10 @@ export const MetronomeModal: React.FC<MetronomeModalProps> = ({ isOpen, onClose 
                         ? 'bg-violet-500 !text-white scale-105 shadow-md shadow-violet-500/50 font-bold'
                         : 'bg-cyan-500/80 text-black scale-105 font-bold'
                       : isPrimaryAccent
-                      ? 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-500/40 font-bold'
+                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold'
                       : isSecondaryAccent
-                      ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 font-bold'
-                      : 'bg-white/5 text-slate-700 dark:text-slate-400 border border-slate-300 dark:border-white/10'
+                      ? 'bg-violet-500/20 text-violet-300 border border-violet-500/35 font-bold'
+                      : 'bg-white/5 text-slate-300 border border-white/15'
                   }`}
                 >
                   {beatNum}

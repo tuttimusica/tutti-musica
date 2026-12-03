@@ -12,12 +12,25 @@ import { buildWelcomeEmailContent } from './src/services/welcomeEmailTemplate';
 
 dotenv.config();
 
-// Ensure valid Supabase URL and Key in environment (discards dummy values like "123")
+// Ensure valid Supabase URL (origin-only) and Key in environment (discards dummy values like "123")
 if (!process.env.VITE_SUPABASE_URL || !process.env.VITE_SUPABASE_URL.startsWith('http')) {
   process.env.VITE_SUPABASE_URL = 'https://viwxalwpvuvgcyxsdjbi.supabase.co';
+} else {
+  try {
+    process.env.VITE_SUPABASE_URL = new URL(process.env.VITE_SUPABASE_URL.trim()).origin;
+  } catch {
+    process.env.VITE_SUPABASE_URL = 'https://viwxalwpvuvgcyxsdjbi.supabase.co';
+  }
+}
+if (!process.env.VITE_SUPABASE_PUBLISHABLE_KEY && process.env.VITE_SUPABASE_ANON_KEY) {
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = process.env.VITE_SUPABASE_ANON_KEY;
 }
 if (!process.env.VITE_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY.length < 15) {
-  process.env.VITE_SUPABASE_ANON_KEY = 'sb_publishable_lmlaQ5wY_WDUa5G8O9SRVw_PKStIgXy';
+  process.env.VITE_SUPABASE_ANON_KEY =
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_lmlaQ5wY_WDUa5G8O9SRVw_PKStIgXy';
+}
+if (!process.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = process.env.VITE_SUPABASE_ANON_KEY;
 }
 
 const __filename = fileURLToPath(import.meta.url);
@@ -77,7 +90,7 @@ async function startServer() {
     return res.status(404).send('Arquivo SQL master não encontrado.');
   });
 
-  const DEVELOPER_EMAILS = ['eliandrolucas.el@gmail.com', 'desenvolvedor@tutti.mus.br'];
+  const DEVELOPER_EMAILS = ['eliandrolucas.el@gmail.com'];
 
   // Helper: Extrair e validar usuário autenticado do Supabase
   async function getAuthUser(req: express.Request) {
@@ -320,165 +333,19 @@ async function startServer() {
 
   app.post('/api/partituras/signed-url', async (req, res) => {
     try {
-      const partituraId = Number(req.body?.partitura_id);
-      if (!partituraId) {
-        return res.status(400).json({ error: 'partitura_id inválido.' });
-      }
-
-      const { data: partitura, error: pErr } = await supabaseAdmin
-        .from('partituras')
-        .select('id, titulo, categoria, preco, publicado, arquivo_pdf_url, storage_path')
-        .eq('id', partituraId)
-        .single();
-
-      if (pErr || !partitura) {
-        return res.status(404).json({ error: 'Partitura não encontrada.' });
-      }
-
-      const user = await getOptionalAuthUser(req);
-      const isAdmin = Boolean(user?.email && DEVELOPER_EMAILS.includes(user.email.toLowerCase()));
-
-      if (!partitura.publicado && !isAdmin) {
-        return res.status(403).json({ error: 'Esta partitura não está publicada.' });
-      }
-
-      if (partitura.categoria !== 'paga') {
-        if (partitura.storage_path) {
-          const { data: signed } = await supabaseAdmin.storage
-            .from('partituras')
-            .createSignedUrl(partitura.storage_path, 300);
-          return res.json({ url: signed?.signedUrl || partitura.arquivo_pdf_url, protected: false });
-        }
-        return res.json({ url: partitura.arquivo_pdf_url || null, protected: false });
-      }
-
-      if (!user) {
-        return res.status(401).json({ error: 'Faça login para acessar partituras pagas adquiridas.' });
-      }
-
-      let hasAccess = isAdmin;
-      if (!hasAccess) {
-        const { data: acesso } = await supabaseAdmin
-          .from('partituras_acessos')
-          .select('id')
-          .eq('user_id', user.id)
-          .eq('partitura_id', partitura.id)
-          .maybeSingle();
-        hasAccess = Boolean(acesso);
-      }
-
-      if (!hasAccess) {
-        try {
-          const { data: bundleItens } = await supabaseAdmin
-            .from('conjuntos_partituras_itens')
-            .select('conjunto_id')
-            .eq('partitura_id', partitura.id);
-          const conjuntoIds = (bundleItens || []).map((i: any) => i.conjunto_id).filter(Boolean);
-          if (conjuntoIds.length > 0) {
-            const { data: bundleAccess } = await supabaseAdmin
-              .from('conjuntos_acessos')
-              .select('id')
-              .eq('user_id', user.id)
-              .in('conjunto_id', conjuntoIds)
-              .limit(1);
-            hasAccess = Boolean(bundleAccess && bundleAccess.length > 0);
-          }
-        } catch {
-          // tabela de conjuntos opcional
-        }
-      }
-
-      if (!hasAccess) {
-        return res.status(403).json({ error: 'Partitura paga ainda não adquirida por esta conta.' });
-      }
-
-      if (!partitura.storage_path) {
-        return res.json({ url: partitura.arquivo_pdf_url || null, protected: true });
-      }
-
-      const { data: signedPaid, error: signErr } = await supabaseAdmin.storage
-        .from('partituras-pagas')
-        .createSignedUrl(partitura.storage_path, 120);
-
-      if (!signErr && signedPaid?.signedUrl) {
-        return res.json({ url: signedPaid.signedUrl, protected: true, expiresIn: 120 });
-      }
-
-      const { data: signedFallback } = await supabaseAdmin.storage
-        .from('partituras')
-        .createSignedUrl(partitura.storage_path, 120);
-
-      return res.json({ url: signedFallback?.signedUrl || null, protected: true, expiresIn: 120 });
-    } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Erro ao autorizar leitura da partitura.' });
+      const { default: signedUrlHandler } = await import('./api/partituras/signed-url.js');
+      return await signedUrlHandler(req, res);
+    } catch {
+      return res.status(503).json({ error: 'pdf_unavailable' });
     }
   });
 
-  app.post('/api/stripe/create-sheet-checkout', async (req, res) => {
-    try {
-      const user = await getAuthUser(req);
-      const partituraId = Number(req.body?.partitura_id);
-      if (!partituraId) {
-        return res.status(400).json({ error: 'partitura_id é obrigatório.' });
-      }
-
-      const { data: partitura, error: pErr } = await supabaseAdmin
-        .from('partituras')
-        .select('id, titulo, compositor, instrumento, categoria, preco, publicado')
-        .eq('id', partituraId)
-        .single();
-
-      if (pErr || !partitura || !partitura.publicado) {
-        return res.status(404).json({ error: 'Partitura paga não encontrada ou indisponível.' });
-      }
-
-      if (partitura.categoria !== 'paga') {
-        return res.status(400).json({ error: 'Esta partitura é gratuita e não exige pagamento.' });
-      }
-      if (Number(partitura.preco) <= 0) {
-        return res.status(400).json({
-          error: 'Esta partitura paga será disponibilizada por meio de conjuntos de partituras.',
-        });
-      }
-
-      if (!stripe) {
-        return res.status(503).json({
-          error: 'STRIPE_SECRET_KEY não configurada no servidor para processar pagamentos de partituras.',
-        });
-      }
-
-      const origin = req.body?.return_url || req.headers.origin || 'https://tutti-musica-2sbahjsww-tutti8.vercel.app';
-      const sessionParams: any = {
-        mode: 'payment',
-        customer_email: user.email,
-        line_items: [
-          {
-            price_data: {
-              currency: 'brl',
-              product_data: {
-                name: `Partitura Tutti: ${partitura.titulo}`,
-                description: `${partitura.compositor} • ${partitura.instrumento}`,
-              },
-              unit_amount: Math.round(Number(partitura.preco) * 100),
-            },
-            quantity: 1,
-          },
-        ],
-        success_url: `${origin}/partituras?partitura_pago=${partitura.id}&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/partituras?status=cancelled`,
-        client_reference_id: user.id,
-        metadata: {
-          tipo: 'partitura',
-          user_id: user.id,
-          partitura_id: String(partitura.id),
-        },
-      };
-
-      const checkoutSession = await stripe.checkout.sessions.create(sessionParams);
-      return res.json({ url: checkoutSession.url, sessionId: checkoutSession.id });
-    } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Erro ao iniciar compra da partitura.' });
-    }
+  app.post('/api/stripe/create-sheet-checkout', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(410).json({
+      error: 'individual_pdf_sales_closed',
+      message: 'A biblioteca exclusiva faz parte do Tutti Pro Vitalício.',
+    });
   });
 
   // ============================================================================

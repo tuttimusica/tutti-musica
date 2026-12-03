@@ -14,7 +14,6 @@ import {
   fetchPublishedPartituras,
   fetchUnlockedPartituraIds,
   resolvePartituraPdfUrl,
-  createPaidSheetCheckout
 } from '../../services/partiturasService';
 import { SheetViewerModal } from '../SheetMusic/SheetViewerModal';
 import { SheetMusic } from '../../data/musicData';
@@ -28,7 +27,7 @@ export interface TeacherPanelProps {
 
 export const TeacherPanel: React.FC<TeacherPanelProps> = ({ onLogoutToAuth, onNavigateHome }) => {
   const { user, profile, logout, criarMarcacaoAula, cancelarMarcacaoAula } = useAuth();
-  const { navigate, showToast } = useAppRouter();
+  const { navigate, showToast, openPlansModal } = useAppRouter();
   const [activeTab, setActiveTab] = useState<TeacherTab>('dashboard');
 
   // Bookings state for this teacher (loaded strictly from Supabase, NO fake mocks)
@@ -64,7 +63,12 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({ onLogoutToAuth, onNa
   const [unlockedIds, setUnlockedIds] = useState<Set<string>>(new Set());
   const [searchPartitura, setSearchPartitura] = useState('');
   const [openingId, setOpeningId] = useState<string | null>(null);
-  const [viewerData, setViewerData] = useState<{ sheet: SheetMusic; pdfUrl: string | null; isPaidProtected: boolean } | null>(null);
+  const [viewerData, setViewerData] = useState<{
+    sheet: SheetMusic;
+    pdfUrl: string | null;
+    isPaidProtected: boolean;
+    onRefreshUrl?: () => Promise<string | null | void>;
+  } | null>(null);
 
   const teacherDisplayName = profile?.displayName || user?.user_metadata?.full_name || 'Professor(a) Tutti';
   const teacherEmail = profile?.email || user?.email || '';
@@ -147,6 +151,7 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({ onLogoutToAuth, onNa
         },
         pdfUrl: url,
         isPaidProtected: isProtected,
+        onRefreshUrl: async () => (await resolvePartituraPdfUrl(item)).url,
       });
     } catch (err: any) {
       showToast(err?.message || 'Acesso protegido: solicite liberação ou adquira a partitura.');
@@ -359,7 +364,7 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({ onLogoutToAuth, onNa
   return (
     <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300">
       {/* Teacher Header Banner */}
-      <div className="bg-gradient-to-r from-[#121921] via-[#15232d] to-[#131722] border-2 border-emerald-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+      <div className="bg-gradient-to-r from-[#121921] via-[#15232d] to-[#131722] border-2 border-emerald-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden banner-dark">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold uppercase tracking-wider">
@@ -505,13 +510,23 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({ onLogoutToAuth, onNa
                   <p className="text-xs text-slate-400">Aulas individuais ao vivo marcadas com seus alunos na Tutti.</p>
                 </div>
 
-                <button
-                  onClick={() => setActiveTab('agenda')}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-syne font-black text-xs flex items-center gap-2 shadow-md cursor-pointer self-start sm:self-auto"
-                >
-                  <Plus size={15} />
-                  <span>Marcar nova aula</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/aulas')}
+                    className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-cyan-300 border border-cyan-500/30 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <BookOpen size={14} />
+                    <span>Catálogo de Aulas</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('agenda')}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-syne font-black text-xs flex items-center gap-2 shadow-md cursor-pointer"
+                  >
+                    <Plus size={15} />
+                    <span>Marcar nova aula</span>
+                  </button>
+                </div>
               </div>
 
               {upcomingTeacherBookings.length > 0 ? (
@@ -840,11 +855,7 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({ onLogoutToAuth, onNa
                           <div className="flex items-center gap-1">
                             {p.is_featured && <Star size={12} className="text-amber-400 fill-amber-400" />}
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isPaid ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
-                              {isPaid
-                                ? Number(p.preco || 0) > 0
-                                  ? `Paga • R$ ${Number(p.preco).toFixed(2).replace('.', ',')}`
-                                  : 'Exclusiva • Paga'
-                                : 'Gratuita'}
+                              {isPaid ? (unlocked ? 'Pro • Liberada' : 'Exclusiva • Tutti Pro') : 'Gratuita'}
                             </span>
                           </div>
                         </div>
@@ -866,24 +877,14 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({ onLogoutToAuth, onNa
                           <button
                             type="button"
                             disabled={openingId === p.id}
-                            onClick={async () => {
-                              if (Number(p.preco || 0) <= 0) {
-                                showToast('Esta partitura exclusiva é liberada por meio dos conjuntos de partituras.');
-                                return;
-                              }
-                              try {
-                                setOpeningId(p.id);
-                                const { url } = await createPaidSheetCheckout(p.id);
-                                window.location.href = url;
-                              } catch (err: any) {
-                                showToast(err?.message || 'Partitura protegida: adquira pelo checkout.');
-                                setOpeningId(null);
-                              }
+                            onClick={() => {
+                              showToast('Todas as partituras exclusivas estão incluídas no Tutti Pro Vitalício.');
+                              openPlansModal();
                             }}
                             className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                           >
                             <Lock size={13} />
-                            <span>{Number(p.preco || 0) > 0 ? 'Adquirir' : 'Em Conjunto'}</span>
+                            <span>Desbloquear com Pro</span>
                           </button>
                         )}
                       </div>
@@ -965,6 +966,7 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({ onLogoutToAuth, onNa
           sheet={viewerData.sheet}
           pdfUrl={viewerData.pdfUrl}
           isPaidProtected={viewerData.isPaidProtected}
+          onRefreshUrl={viewerData.onRefreshUrl}
           isOpen={!!viewerData}
           onClose={() => setViewerData(null)}
         />

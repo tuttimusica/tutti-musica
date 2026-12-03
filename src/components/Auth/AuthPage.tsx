@@ -472,7 +472,7 @@ export const AuthPage: React.FC = () => {
 
   return (
     <div className="max-w-2xl mx-auto py-6 sm:py-10 px-4 animate-in fade-in duration-300">
-      <div className="bg-[#11141d] border border-amber-500/20 rounded-3xl p-6 sm:p-10 shadow-2xl relative space-y-8 backdrop-blur-xl">
+      <div className="bg-[#11141d] border border-amber-500/20 rounded-3xl p-6 sm:p-10 shadow-2xl relative space-y-8 backdrop-blur-xl auth-portal-dark">
         {/* Subtle Ambient Glow */}
         <div className="absolute -top-12 -left-12 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute -bottom-12 -right-12 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
@@ -1488,7 +1488,7 @@ export const AuthPage: React.FC = () => {
       {/* ======================================================== */}
       {activeLegalModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#11141d] border border-amber-500/30 rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-4 shadow-2xl relative max-h-[85vh] overflow-y-auto">
+          <div className="bg-[#11141d] border border-amber-500/30 rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-4 shadow-2xl relative max-h-[85vh] overflow-y-auto modal-dark">
             <button
               onClick={() => setActiveLegalModal(null)}
               className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition cursor-pointer"

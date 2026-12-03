@@ -20,19 +20,26 @@
   --radius: 1rem;
 }
 
-/* White / Light Theme - Warm Linen & Fine Wood from School Logo */
+/* White / Light Theme - Warm Linen & Accessible Contrast Tokens */
 .theme-light {
   --background: #faf6f0;
   --foreground: #2b1a11;
   --card: #ffffff;
-  --card-hover: #f5ede1;
+  --card-alt: #f7f1e7;
+  --card-hover: #f1e6d8;
   --card-foreground: #2b1a11;
   --muted: #f2e8dc;
-  --muted-foreground: #705544;
-  --border: #e6dbcb;
-  --border-focus: rgba(184, 134, 11, 0.6);
-  background-color: #faf6f0 !important;
-  color: #2b1a11 !important;
+  --muted-foreground: #5c4333;
+  --border: #dfd1be;
+  --border-strong: #c8b69d;
+  --border-focus: #0284c7;
+  --input-bg: #ffffff;
+  --input-text: #0f172a;
+  --input-placeholder: #475569;
+  --input-border: #cbd5e1;
+  --tutti-focus-ring: rgba(2, 132, 199, 0.28);
+  background-color: var(--background) !important;
+  color: var(--foreground) !important;
 }
 
 body {
@@ -55,261 +62,515 @@ h1, h2, h3, h4, h5, h6, .font-syne, .font-heading {
   font-family: 'JetBrains Mono', monospace;
 }
 
-/* Header & Mobile Navigation in Light Mode */
-.theme-light header {
+:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
+/* ============================================================================
+   LIGHT THEME SHELL: HEADER, MOBILE NAV & FOOTER
+   ============================================================================ */
+.theme-light header:not(:is(.modal-dark, .auth-portal-dark) *) {
   background-color: rgba(255, 255, 255, 0.96) !important;
-  border-bottom: 1px solid #e6dbcb !important;
+  border-bottom: 1px solid #dfd1be !important;
   box-shadow: 0 4px 20px -4px rgba(43, 26, 17, 0.08) !important;
 }
-.theme-light header .text-white {
+.theme-light header:not(:is(.modal-dark, .auth-portal-dark) *) .text-white {
   color: #2b1a11 !important;
 }
-.theme-light header .bg-\[\#131722\],
-.theme-light header .bg-\[\#18130e\] {
+.theme-light header:not(:is(.modal-dark, .auth-portal-dark) *) .bg-\[\#131722\],
+.theme-light header:not(:is(.modal-dark, .auth-portal-dark) *) .bg-\[\#18130e\] {
   background-color: #f5ede1 !important;
-  border-color: #e6dbcb !important;
+  border-color: #dfd1be !important;
 }
-.theme-light header .text-slate-300 {
-  color: #4a3424 !important;
+.theme-light header:not(:is(.modal-dark, .auth-portal-dark) *) .text-slate-300 {
+  color: #3d2719 !important;
 }
-.theme-light header .text-slate-400 {
-  color: #705544 !important;
+.theme-light header:not(:is(.modal-dark, .auth-portal-dark) *) .text-slate-400 {
+  color: #5c4333 !important;
+}
+.theme-light header:not(:is(.modal-dark, .auth-portal-dark) *) button.hover\:text-white:hover {
+  color: #0f172a !important;
 }
 .theme-light nav.xl\:hidden {
-  background-color: rgba(255, 255, 255, 0.96) !important;
-  border-top-color: #e6dbcb !important;
+  background-color: rgba(255, 255, 255, 0.97) !important;
+  border-top-color: #dfd1be !important;
   box-shadow: 0 -4px 20px -4px rgba(43, 26, 17, 0.08) !important;
 }
+.theme-light nav.xl\:hidden .text-slate-400 {
+  color: #4a3424 !important;
+}
+.theme-light nav.xl\:hidden .hover\:text-white:hover {
+  color: #0f172a !important;
+}
+.theme-light nav.xl\:hidden .text-amber-400 {
+  color: #92400e !important;
+}
+.theme-light footer {
+  border-top-color: #dfd1be !important;
+}
+.theme-light footer .text-white {
+  color: #2b1a11 !important;
+}
+.theme-light footer .text-slate-400 {
+  color: #5c4333 !important;
+}
 
+/* ============================================================================
+   LIGHT THEME SURFACES (SCOPED OUTSIDE DARK PORTALS, MODALS & BANNERS)
+   ============================================================================ */
 /* Primary Card Surfaces */
-.theme-light .bg-\[\#131722\],
-.theme-light .bg-\[\#18130e\],
-.theme-light .bg-\[\#1f1813\],
-.theme-light .bg-\[\#151a27\],
-.theme-light .bg-\[\#161c2b\],
-.theme-light .bg-\[\#192030\],
-.theme-light .bg-\[\#1a2133\] {
-  background-color: #ffffff !important;
-  border-color: #e6dbcb !important;
-  box-shadow: 0 4px 20px -2px rgba(43, 26, 17, 0.06), 0 1px 4px -1px rgba(43, 26, 17, 0.04) !important;
+.theme-light :is(
+  .bg-\[\#131722\],
+  .bg-\[\#18130e\],
+  .bg-\[\#1c1611\],
+  .bg-\[\#1f1813\],
+  .bg-\[\#151a27\],
+  .bg-\[\#161c2b\],
+  .bg-\[\#18181b\],
+  .bg-\[\#181d2a\],
+  .bg-\[\#181e2c\],
+  .bg-\[\#191f2e\],
+  .bg-\[\#192030\],
+  .bg-\[\#1a2133\],
+  .bg-\[\#0e141f\],
+  .bg-\[\#11141d\]
+):not(.modal-dark):not(.auth-portal-dark):not(.banner-dark):not(.dev-banner-dark):not(.notation-chalkboard):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  background-color: var(--card) !important;
+  border-color: var(--border) !important;
+  box-shadow: 0 4px 18px -2px rgba(43, 26, 17, 0.06), 0 1px 4px -1px rgba(43, 26, 17, 0.04) !important;
 }
 
-/* Secondary Panels & Inner Groupings */
-.theme-light .bg-\[\#0b0d14\],
-.theme-light .bg-\[\#0f0b08\],
-.theme-light .bg-\[\#120e0b\],
-.theme-light .bg-\[\#08090e\],
-.theme-light .bg-\[\#07080c\],
-.theme-light .bg-\[\#101420\],
-.theme-light .bg-\[\#181d2a\] {
-  background-color: #f7f1e7 !important;
-  border-color: #e6dbcb !important;
+/* Secondary Panels, Page Shells, Sidebars & Inner Groupings */
+.theme-light :is(
+  .bg-\[\#0b0d14\],
+  .bg-\[\#0b0e15\],
+  .bg-\[\#0c1017\],
+  .bg-\[\#0f0b08\],
+  .bg-\[\#120e0b\],
+  .bg-\[\#08090e\],
+  .bg-\[\#07080c\],
+  .bg-\[\#07090e\],
+  .bg-\[\#101420\]
+):not(.modal-dark):not(.auth-portal-dark):not(.banner-dark):not(.dev-banner-dark):not(.notation-chalkboard):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  background-color: var(--card-alt) !important;
+  border-color: var(--border) !important;
 }
 
-/* Subtle Interactive Hovers */
-.theme-light .hover\:bg-\[\#191f2e\]:hover,
-.theme-light .hover\:bg-\[\#231b14\]:hover,
-.theme-light .hover\:bg-white\/5:hover {
-  background-color: #f5ede1 !important;
+/* Deep-tinted alert & info banners outside dark containers */
+.theme-light :is([class*="bg-amber-950"]):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  background-color: rgba(217, 119, 6, 0.12) !important;
+  border-color: rgba(180, 83, 9, 0.35) !important;
+  color: #78350f !important;
 }
-.theme-light .hover\:bg-white\/10:hover {
-  background-color: #ede2d3 !important;
+.theme-light :is([class*="bg-emerald-950"]):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  background-color: rgba(5, 150, 105, 0.1) !important;
+  border-color: rgba(4, 120, 87, 0.35) !important;
+  color: #065f46 !important;
 }
-.theme-light .bg-white\/5 {
-  background-color: #f5ede1 !important;
-  border-color: #e6dbcb !important;
-}
-.theme-light .bg-white\/10 {
-  background-color: #ede2d3 !important;
-  border-color: #dbcebc !important;
+.theme-light :is([class*="from-cyan-950"]):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  background: linear-gradient(135deg, #ecfeff 0%, #eff6ff 55%, #f5f3ff 100%) !important;
+  border-color: rgba(2, 132, 199, 0.3) !important;
+  color: #0f172a !important;
 }
 
-/* Typography Hierarchy in Light Mode */
-.theme-light h1,
-.theme-light h2,
-.theme-light h3,
-.theme-light h4,
-.theme-light h5,
-.theme-light h6 {
+/* Subtle Interactive Hovers & Translucent Surfaces Outside Dark Containers */
+.theme-light :is(
+  .hover\:bg-\[\#191f2e\],
+  .hover\:bg-\[\#192030\],
+  .hover\:bg-\[\#1a2133\],
+  .hover\:bg-\[\#151a27\],
+  .hover\:bg-\[\#101420\],
+  .hover\:bg-\[\#231b14\],
+  .hover\:bg-white\/5
+):hover:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  background-color: var(--card-hover) !important;
+}
+
+.theme-light .hover\:bg-white\/10:hover:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  background-color: #ebe0d0 !important;
+}
+
+.theme-light :is(.bg-white\/5, [class*="bg-white/\[0.04\]"]):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  background-color: #f3eadc !important;
+  border-color: var(--border) !important;
+}
+
+.theme-light .bg-white\/10:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  background-color: #eadfce !important;
+  border-color: var(--border-strong) !important;
+}
+
+/* ============================================================================
+   TYPOGRAPHY & ACCESSIBLE CONTRAST IN LIGHT MODE (OUTSIDE DARK CONTAINERS)
+   ============================================================================ */
+.theme-light :is(h1, h2, h3, h4, h5, h6):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard, .bg-slate-900, .bg-slate-800, .bg-slate-950, .bg-black, .bg-violet-600, .bg-indigo-600, .bg-emerald-600, .bg-rose-600, .bg-red-500, .bg-red-600) *) {
+  color: #1e140e;
+}
+
+.theme-light .text-white:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-black"], [class*="bg-violet-6"], [class*="bg-indigo-6"], [class*="bg-purple-6"], [class*="bg-emerald-6"], [class*="bg-rose-5"], [class*="bg-rose-6"], [class*="bg-red-5"], [class*="bg-red-6"], [class*="from-violet-6"], [class*="from-emerald-6"], [class*="from-amber-6"]) *) {
+  color: #1e140e;
+}
+
+.theme-light .text-slate-100:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  color: #1e140e;
+}
+.theme-light .text-slate-200:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
   color: #2b1a11;
 }
-.theme-light .text-white {
-  color: #2b1a11;
+.theme-light .text-slate-300:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  color: #432f21;
 }
-.theme-light .text-slate-100 {
-  color: #2b1a11;
+.theme-light .text-slate-400:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  color: #594335;
 }
-.theme-light .text-slate-200 {
+.theme-light .text-slate-500:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  color: #475569;
+}
+
+/* Accessible Hover Text on Light Interactive Controls */
+.theme-light .hover\:text-white:hover:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard, [class*="bg-slate-9"], [class*="bg-violet-6"], [class*="bg-rose-"], [class*="bg-red-"]) *) {
+  color: #0f172a !important;
+}
+.theme-light :is(.hover\:text-cyan-300, .hover\:text-cyan-400):hover:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark) *) {
+  color: #0369a1 !important;
+}
+.theme-light :is(.hover\:text-amber-300, .hover\:text-amber-400):hover:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark) *) {
+  color: #92400e !important;
+}
+.theme-light :is(.hover\:text-emerald-300, .hover\:text-emerald-400):hover:not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark) *) {
+  color: #047857 !important;
+}
+
+/* Accessible Pastel Accents in Light Mode (>= 4.5:1 WCAG AA on #ffffff and #f7f1e7) */
+.theme-light :is(.text-amber-200, .text-amber-300, .text-amber-400):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard, [class*="bg-slate-9"], [class*="bg-violet-6"], [class*="bg-black"]) *) {
+  color: #92400e;
+}
+.theme-light :is(.text-cyan-200, .text-cyan-300, .text-cyan-400):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard, [class*="bg-slate-9"], [class*="bg-black"]) *) {
+  color: #0369a1;
+}
+.theme-light :is(.text-emerald-200, .text-emerald-300, .text-emerald-400):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard, [class*="bg-slate-9"], [class*="bg-black"]) *) {
+  color: #047857;
+}
+.theme-light :is(.text-violet-200, .text-violet-300, .text-violet-400, .text-indigo-200, .text-indigo-300):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard, [class*="bg-slate-9"], [class*="bg-black"]) *) {
+  color: #5b21b6;
+}
+.theme-light :is(.text-rose-200, .text-rose-300, .text-rose-400, .text-red-400):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard, [class*="bg-slate-9"], [class*="bg-black"]) *) {
+  color: #b91c1c;
+}
+
+/* Border utilities in light mode (outside dark containers) */
+.theme-light :is(.border-white\/5, .border-white\/10, .border-white\/15, .border-white\/20, .border-white\/30):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark, .notation-chalkboard) *) {
+  border-color: #dfd1be !important;
+}
+
+/* Tables in Light Mode */
+.theme-light table:not(:is(.modal-dark, .auth-portal-dark) *) th {
   color: #3d2719;
+  border-color: #dfd1be;
 }
-.theme-light .text-slate-300 {
-  color: #4a3424;
-}
-.theme-light .text-slate-400 {
-  color: #634b3b;
+.theme-light table:not(:is(.modal-dark, .auth-portal-dark) *) td {
+  border-color: #ece2d3;
 }
 
-/* HIGH-CONTRAST TEXT FOR DELIBERATELY DARK BANNERS (Image 1 fix) */
+/* ============================================================================
+   DELIBERATELY DARK HERO BANNERS (.banner-dark / .dev-banner-dark / gradients)
+   ============================================================================ */
 .banner-dark,
+.dev-banner-dark,
 .theme-light .banner-dark,
+.theme-light .dev-banner-dark,
 .theme-light [class*="via-[#161f30]"],
 .theme-light [class*="from-violet-950"],
 .theme-light [class*="from-[#131722]"][class*="via-[#161f30]"] {
   background: linear-gradient(to right, #0d111d, #161f30, #0d111d) !important;
   border-color: rgba(6, 182, 212, 0.4) !important;
+  color: #f8fafc !important;
+}
+.theme-light .dev-banner-dark {
+  background: linear-gradient(to right, #18120c, #211710, #131722) !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
 }
 
-.theme-light :is(.banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) :is(h1, h2, h3, h4, h5, h6, .text-white, strong) {
+.theme-light :is(.banner-dark, .dev-banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) :is(h1, h2, h3, h4, h5, h6, .text-white, strong) {
   color: #ffffff !important;
 }
-.theme-light :is(.banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) :is(p, .text-slate-300) {
+.theme-light :is(.banner-dark, .dev-banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) :is(p, .text-slate-300) {
   color: #e2e8f0 !important;
 }
-.theme-light :is(.banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) .text-slate-400 {
+.theme-light :is(.banner-dark, .dev-banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) .text-slate-400 {
   color: #94a3b8 !important;
 }
-.theme-light :is(.banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) code {
+.theme-light :is(.banner-dark, .dev-banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) .text-amber-300 {
+  color: #fcd34d !important;
+}
+.theme-light :is(.banner-dark, .dev-banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) .text-emerald-300 {
+  color: #6ee7b7 !important;
+}
+.theme-light :is(.banner-dark, .dev-banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) .text-rose-300 {
+  color: #fda4af !important;
+}
+.theme-light :is(.banner-dark, .dev-banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) .bg-white\/5 {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #f1f5f9 !important;
+}
+.theme-light :is(.banner-dark, .dev-banner-dark, [class*="via-[#161f30]"], [class*="from-violet-950"]) code {
   background-color: #080b12 !important;
   color: #67e8f9 !important;
   border-color: rgba(255, 255, 255, 0.2) !important;
 }
 
-/* PRO-AUDIO MODALS (Images 5, 6, 7, 8, 9 fix) - Always crisp dark surface with high contrast */
+/* ============================================================================
+   DARK MODALS & AUTH PORTAL ISOLATION (.modal-dark, .auth-portal-dark)
+   Never leak light-mode white cards, cream pills, or dark brown headings inside
+   ============================================================================ */
 .modal-dark,
 .theme-light .modal-dark {
   background-color: #0d111d !important;
   color: #f8fafc !important;
-  border-color: rgba(255, 255, 255, 0.15) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8) !important;
 }
+.auth-portal-dark,
+.theme-light .auth-portal-dark {
+  background-color: #11141d !important;
+  color: #f8fafc !important;
+  border-color: rgba(245, 158, 11, 0.24) !important;
+}
 
-.theme-light .modal-dark :is(h1, h2, h3, h4, h5, h6, .text-white) {
+.theme-light :is(.modal-dark, .auth-portal-dark) :is(h1, h2, h3, h4, h5, h6, .text-white) {
   color: #ffffff !important;
 }
-.theme-light .modal-dark .text-slate-300 {
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-slate-100 {
+  color: #f1f5f9 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-slate-200 {
+  color: #e2e8f0 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-slate-300 {
   color: #cbd5e1 !important;
 }
-.theme-light .modal-dark .text-slate-400 {
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-slate-400 {
   color: #94a3b8 !important;
 }
-.theme-light .modal-dark .text-slate-500 {
-  color: #64748b !important;
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-slate-500 {
+  color: #94a3b8 !important;
 }
-.theme-light .modal-dark .bg-\[\#0b0d14\],
-.theme-light .modal-dark .bg-\[\#0f0b08\] {
-  background-color: #07090f !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-amber-200 {
+  color: #fde68a !important;
 }
-.theme-light .modal-dark .bg-white\/5 {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-amber-300 {
+  color: #fcd34d !important;
 }
-.theme-light .modal-dark .bg-white\/10 {
-  background-color: rgba(255, 255, 255, 0.15) !important;
-  color: #ffffff !important;
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-amber-400 {
+  color: #fbbf24 !important;
 }
-.theme-light .modal-dark button:not([class*="bg-cyan"]):not([class*="bg-emerald"]):not([class*="bg-red"]):not([class*="bg-violet"]):not([class*="bg-gradient"]) {
-  color: #ffffff;
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-cyan-200 {
+  color: #a5f3fc !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-cyan-300 {
+  color: #67e8f9 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-cyan-400 {
+  color: #22d3ee !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-emerald-200 {
+  color: #a7f3d0 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-emerald-300 {
+  color: #6ee7b7 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-emerald-400 {
+  color: #34d399 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-rose-200 {
+  color: #fecdd3 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-rose-300 {
+  color: #fda4af !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .text-rose-400 {
+  color: #fb7185 !important;
 }
 
-/* CRITICAL: Preserve high-contrast text on dark, vibrant, or gradient buttons & pills */
-.theme-light .btn-dark,
-.theme-light [class*="bg-slate-900"],
-.theme-light [class*="bg-slate-800"],
-.theme-light [class*="bg-slate-950"],
-.theme-light [class*="bg-black"],
-.theme-light [class*="bg-rose-500"],
-.theme-light [class*="bg-rose-600"],
-.theme-light [class*="bg-red-500"],
-.theme-light [class*="bg-red-600"],
-.theme-light [class*="bg-violet-600"],
-.theme-light [class*="bg-purple-600"],
-.theme-light [class*="bg-emerald-600"] {
+/* Preserve exact dark surfaces inside .modal-dark and .auth-portal-dark */
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#131722\] {
+  background-color: #131722 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#11141d\] {
+  background-color: #11141d !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) :is(.bg-\[\#0b0d14\], .bg-\[\#0b0e15\]) {
+  background-color: #0b0d14 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#08090e\] {
+  background-color: #08090e !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#07080c\] {
+  background-color: #07080c !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#0f0b08\] {
+  background-color: #0f0b08 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#18130e\] {
+  background-color: #18130e !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#18130e\]\/80 {
+  background-color: rgba(24, 19, 14, 0.85) !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#1c1611\] {
+  background-color: #1c1611 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#181d2a\] {
+  background-color: #181d2a !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-\[\#181e2c\] {
+  background-color: #181e2c !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) :is(.bg-white\/5, [class*="bg-white/\[0.04\]"]) {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .bg-white\/10 {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) :is(.border-white\/5, .border-white\/10, .border-white\/15) {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Preserve dark inputs inside .modal-dark and .auth-portal-dark */
+.theme-light :is(.modal-dark, .auth-portal-dark) :is(
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select
+) {
+  background-color: #0b0d14 !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) :is(input, textarea)::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) :is(input, textarea, select):focus {
+  border-color: #22d3ee !important;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2) !important;
+}
+
+/* Ensure dark-ink buttons inside .modal-dark / .auth-portal-dark stay crisp slate-950 */
+.theme-light :is(.modal-dark, .auth-portal-dark) :is(.text-black, .text-slate-950) {
+  color: #020617 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) :is(.text-black, .text-slate-950) * {
+  color: inherit !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) .hover\:text-black:hover {
+  color: #020617 !important;
+}
+.theme-light :is(.modal-dark, .auth-portal-dark) button.bg-white {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* ============================================================================
+   BUTTONS, VIDEO OVERLAYS & PILLS IN LIGHT MODE
+   ============================================================================ */
+.theme-light :is(
+  .btn-dark,
+  .bg-slate-900,
+  .bg-slate-800,
+  .bg-slate-950,
+  .bg-black,
+  .bg-rose-500,
+  .bg-rose-600,
+  .bg-red-500,
+  .bg-red-600,
+  .bg-violet-600,
+  .bg-indigo-600,
+  .bg-purple-600,
+  .bg-emerald-600
+) {
   color: #ffffff !important;
 }
-.theme-light [class*="bg-slate-900"] *,
-.theme-light [class*="bg-slate-800"] *,
-.theme-light [class*="bg-slate-950"] *,
-.theme-light [class*="bg-black"] *,
-.theme-light [class*="bg-rose-500"] *,
-.theme-light [class*="bg-rose-600"] *,
-.theme-light [class*="bg-red-500"] *,
-.theme-light [class*="bg-red-600"] *,
-.theme-light [class*="bg-violet-600"] *,
-.theme-light [class*="bg-purple-600"] *,
-.theme-light [class*="bg-emerald-600"] * {
+.theme-light :is(
+  .btn-dark,
+  .bg-slate-900,
+  .bg-slate-800,
+  .bg-slate-950,
+  .bg-black,
+  .bg-rose-500,
+  .bg-rose-600,
+  .bg-red-500,
+  .bg-red-600,
+  .bg-violet-600,
+  .bg-indigo-600,
+  .bg-purple-600,
+  .bg-emerald-600
+) * {
+  color: inherit !important;
+}
+.theme-light :is(.hover\:bg-slate-800, .hover\:bg-rose-500, .hover\:bg-rose-600, .hover\:bg-red-500, .hover\:bg-violet-600):hover {
+  color: #ffffff !important;
+}
+
+/* Video badge overlays & dark glass pills (exclude modal backdrops .fixed) */
+.theme-light :is(.bg-black\/40, .bg-black\/50, .bg-black\/60, .bg-black\/70, .bg-black\/75):not(.fixed) {
+  color: #ffffff !important;
+}
+.theme-light :is(.bg-black\/40, .bg-black\/50, .bg-black\/60, .bg-black\/70, .bg-black\/75):not(.fixed) > * {
   color: inherit !important;
 }
 
-/* Video badge overlays & dark pills */
-.theme-light [class*="bg-black/"],
-.theme-light [class*="bg-black/"] * {
-  color: #ffffff !important;
+/* Gradient CTAs with explicit dark ink (exact classes only, never hover:text-black) */
+.theme-light :is(.text-black, .text-slate-950) {
+  color: #020617 !important;
+}
+.theme-light :is(.text-black, .text-slate-950) * {
+  color: inherit !important;
+}
+.theme-light .hover\:text-black:hover {
+  color: #020617 !important;
 }
 
-/* Gradient CTAs with dark text */
-.theme-light [class*="bg-gradient-to"][class*="text-black"],
-.theme-light [class*="bg-cyan-500"][class*="text-black"],
-.theme-light [class*="bg-cyan-400"][class*="text-black"],
-.theme-light [class*="bg-emerald-400"][class*="text-black"],
-.theme-light [class*="bg-amber-400"][class*="text-black"] {
-  color: #000000 !important;
+/* ============================================================================
+   LIGHT MODE FORM INPUTS, TEXTAREAS, SELECTS & DISABLED STATES (OUTSIDE DARK ZONES)
+   ============================================================================ */
+.theme-light :is(
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select
+):not(:is(.modal-dark, .auth-portal-dark, .banner-dark, .dev-banner-dark) *) {
+  background-color: var(--input-bg) !important;
+  color: var(--input-text) !important;
+  border: 1px solid var(--input-border) !important;
 }
-
-/* Form Inputs, Textareas & Selects */
-.theme-light input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-.theme-light textarea,
-.theme-light select {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border: 1px solid #cbd5e1 !important;
-}
-.theme-light input::placeholder,
-.theme-light textarea::placeholder {
-  color: #64748b !important;
+.theme-light :is(input, textarea):not(:is(.modal-dark, .auth-portal-dark) *)::placeholder {
+  color: var(--input-placeholder) !important;
   opacity: 1 !important;
 }
-.theme-light input:focus,
-.theme-light textarea:focus,
-.theme-light select:focus {
-  border-color: #06b6d4 !important;
-  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15) !important;
+.theme-light :is(input, textarea, select):not(:is(.modal-dark, .auth-portal-dark) *):focus {
+  border-color: var(--border-focus) !important;
+  box-shadow: 0 0 0 3px var(--tutti-focus-ring) !important;
 }
-
-/* High-contrast pastel tags in light mode outside dark containers (Images 2, 3 fix) */
-.theme-light :not(.modal-dark):not(.banner-dark):not([class*="via-[#161f30]"]):not(.notation-chalkboard) > .text-cyan-400,
-.theme-light :not(.modal-dark):not(.banner-dark):not([class*="via-[#161f30]"]):not(.notation-chalkboard) .text-cyan-400 {
-  color: #0284c7;
-}
-.theme-light :not(.modal-dark):not(.banner-dark):not([class*="via-[#161f30]"]):not(.notation-chalkboard) > .text-emerald-400,
-.theme-light :not(.modal-dark):not(.banner-dark):not([class*="via-[#161f30]"]):not(.notation-chalkboard) .text-emerald-400 {
-  color: #047857;
-}
-.theme-light :not(.modal-dark):not(.banner-dark):not([class*="via-[#161f30]"]):not(.notation-chalkboard) > .text-violet-400,
-.theme-light :not(.modal-dark):not(.banner-dark):not([class*="via-[#161f30]"]):not(.notation-chalkboard) .text-violet-400 {
-  color: #6d28d9;
-}
-.theme-light :not(.modal-dark):not(.banner-dark):not([class*="via-[#161f30]"]):not(.notation-chalkboard) > .text-red-400,
-.theme-light :not(.modal-dark):not(.banner-dark):not([class*="via-[#161f30]"]):not(.notation-chalkboard) .text-red-400 {
-  color: #b91c1c;
-}
-
-/* Border utilities in light mode */
-.theme-light .border-white\/5,
-.theme-light .border-white\/10,
-.theme-light .border-white\/15,
-.theme-light .border-white\/20,
-.theme-light .border-white\/30 {
-  border-color: #e2e8f0 !important;
+.theme-light :is(input, textarea, select):not(:is(.modal-dark, .auth-portal-dark) *):disabled {
+  background-color: #f1f5f9 !important;
+  color: #64748b !important;
+  cursor: not-allowed !important;
 }
 
 /* Range input track */
 .theme-light input[type="range"] {
   background-color: #cbd5e1 !important;
 }
+.theme-light .modal-dark input[type="range"] {
+  background-color: #1e293b !important;
+}
 
-/* Musical Notation Chalkboard (Image 4 fix) - Always deep notation surface */
+/* ============================================================================
+   MUSICAL NOTATION CHALKBOARD, FRETBOARD & VIRTUAL PIANO
+   ============================================================================ */
 .notation-chalkboard,
 .theme-light .notation-chalkboard {
   background-color: #0a0e17 !important;
@@ -363,6 +624,9 @@ h1, h2, h3, h4, h5, h6, .font-syne, .font-heading {
   color: #ffffff !important;
 }
 
+/* ============================================================================
+   BRAND UTILITIES & ANIMATIONS (PRESERVED)
+   ============================================================================ */
 .text-brand {
   background: var(--primary-gradient);
   -webkit-background-clip: text;
@@ -434,4 +698,10 @@ h1, h2, h3, h4, h5, h6, .font-syne, .font-heading {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #543926;
+}
+
+@media print {
+  .tutti-viewer-no-print {
+    display: none !important;
+  }
 }

@@ -5,8 +5,9 @@ import {
   Plus, Edit, Trash2, Search, Filter, Shield, Settings, 
   BarChart3, RefreshCw, Check, X, FileText, ChevronRight, ChevronDown, LogOut, 
   Sparkles, Download, Eye, Upload, FileUp, CreditCard, Crown, ArrowUpDown,
-  Copy, CheckCheck, ShoppingBag, Lock, Unlock, Image as ImageIcon, Package, Loader2, Tag
+  Copy, CheckCheck, ShoppingBag, Lock, Unlock, Image as ImageIcon, Package, Loader2, Tag, BookOpen
 } from 'lucide-react';
+import { LessonsManagerSection } from './LessonsManagerSection';
 import { useAuth, TeacherRequest, LessonBooking } from '../../context/AuthContext';
 import { useAppRouter } from '../../context/RouterContext';
 import { supabase, SUPABASE_PROJECT_ID, testSupabaseConnection } from '../../lib/supabase';
@@ -62,6 +63,7 @@ export const INSTRUMENT_OPTIONS = [
 type DevTab = 
   | 'dashboard' 
   | 'site' 
+  | 'aulas'
   | 'partituras' 
   | 'destaques' 
   | 'professores' 
@@ -724,7 +726,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
       const rawMsg = error?.message || '';
       if (/bucket not found/i.test(rawMsg)) {
         throw new Error(
-          `Bucket "${targetBucket}" não encontrado no Supabase Storage. Acesse Configurações -> Baixar Script .SQL Master e execute-o no SQL Editor do Supabase para criar os buckets "partituras" e "partituras-pagas".`
+          `Bucket "${targetBucket}" não encontrado no Supabase Storage. Acesse Configurações -> Baixar Script .SQL Master e execute-o no SQL Editor do Supabase para configurar o bucket "${SHEET_STORAGE_BUCKETS.FREE}".`
         );
       }
       throw new Error(rawMsg || `Falha ao enviar o PDF para o bucket "${targetBucket}".`);
@@ -1666,7 +1668,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
   return (
     <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300">
       {/* Top Banner: Developer Environment Status */}
-      <div className="bg-gradient-to-r from-[#18120c] via-[#211710] to-[#131722] border-2 border-amber-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+      <div className="bg-gradient-to-r from-[#18120c] via-[#211710] to-[#131722] border-2 border-amber-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden banner-dark dev-banner-dark">
         <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
@@ -1723,6 +1725,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
           {[
             { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
             { id: 'site', label: 'Gerenciar Site', icon: Globe },
+            { id: 'aulas', label: 'Gerenciamento de Aulas', icon: BookOpen },
             { id: 'partituras', label: 'Partituras (PDFs)', icon: Music, badge: sheetsList.length },
             { id: 'destaques', label: 'Partituras em Destaque', icon: Star, badge: featuredSheets.length },
             { id: 'professores', label: 'Professores', icon: Users, badge: teachers.length },
@@ -1973,6 +1976,14 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                 </div>
               </div>
             </div>
+          )}
+
+          {/* TAB 2B: GERENCIAMENTO DE AULAS (EXCLUSIVO DESENVOLVEDOR) */}
+          {activeTab === 'aulas' && (
+            <LessonsManagerSection
+              availableSheets={sheetsList}
+              showToast={showToast}
+            />
           )}
 
           {/* TAB 3: PARTITURAS (CENTRALIZADO, PDF UPLOAD E METADADOS - ITEM 3) */}
@@ -3036,7 +3047,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
       {/* MODAL 1: ADICIONAR / EDITAR PARTITURA EM PDF (ITEM 3) */}
       {isAddSheetModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-          <div className="bg-[#131722] border-2 border-amber-500/40 rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl space-y-6 relative my-auto animate-in fade-in duration-200">
+          <div className="bg-[#131722] border-2 border-amber-500/40 rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl space-y-6 relative my-auto animate-in fade-in duration-200 modal-dark">
             <button
               onClick={() => {
                 setIsAddSheetModalOpen(false);
@@ -3373,7 +3384,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
       {/* MODAL 2: SELECIONAR PARTITURA EM DESTAQUE (OPÇÃO A vs OPÇÃO B - ITEM 4) */}
       {isSelectFeaturedModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-          <div className="bg-[#131722] border-2 border-amber-500/40 rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-6 relative my-auto animate-in fade-in duration-200">
+          <div className="bg-[#131722] border-2 border-amber-500/40 rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-6 relative my-auto animate-in fade-in duration-200 modal-dark">
             <button
               onClick={() => setIsSelectFeaturedModalOpen(false)}
               className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 cursor-pointer"
@@ -3489,6 +3500,22 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
           pdfUrl={viewingSheetPdfUrl ?? viewingSheet.pdfUrl}
           isPaidProtected={viewingSheetProtected}
           title={viewingSheet.title}
+          onRefreshUrl={async () => {
+            if (viewingSheet.storagePath) {
+              const bucket =
+                viewingSheet.categoria === 'paga'
+                  ? SHEET_STORAGE_BUCKETS.PAID
+                  : SHEET_STORAGE_BUCKETS.FREE;
+              const { data } = await supabase.storage
+                .from(bucket)
+                .createSignedUrl(viewingSheet.storagePath, 120);
+              if (data?.signedUrl) {
+                setViewingSheetPdfUrl(data.signedUrl);
+                return data.signedUrl;
+              }
+            }
+            return viewingSheet.pdfUrl || null;
+          }}
           isOpen={!!viewingSheet}
           onClose={() => {
             setViewingSheet(null);
@@ -3501,7 +3528,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
       {/* MODAL 4: CRIAR / EDITAR PLANO TUTTI (public.planos) */}
       {isPlanModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-          <div className="bg-[#131722] border-2 border-emerald-500/40 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-5 relative my-auto">
+          <div className="bg-[#131722] border-2 border-emerald-500/40 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-5 relative my-auto modal-dark">
             <button
               onClick={() => setIsPlanModalOpen(false)}
               className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 cursor-pointer"
@@ -3677,7 +3704,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
       {/* MODAL 5: ADICIONAR / EDITAR PRODUTO DA LOJA (public.produtos_loja + Upload Múltiplo) */}
       {isStoreModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-          <div className="bg-[#131722] border-2 border-cyan-500/40 rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-5 relative my-auto">
+          <div className="bg-[#131722] border-2 border-cyan-500/40 rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-5 relative my-auto modal-dark">
             <button
               onClick={() => setIsStoreModalOpen(false)}
               className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 cursor-pointer"

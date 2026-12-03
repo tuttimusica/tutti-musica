@@ -245,6 +245,27 @@ export async function fetchUnlockedPartituraIds(userId?: string): Promise<Set<st
   return unlocked;
 }
 
+const PARTITURA_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isValidPartituraUuid(id: unknown): id is string {
+  return typeof id === 'string' && PARTITURA_UUID_PATTERN.test(id.trim());
+}
+
+const SIGNED_URL_ERROR_MESSAGES: Record<string, string> = {
+  partitura_id_invalido:
+    'Identificador da partitura inválido ou desatualizado. Atualize a página e tente novamente.',
+  login_required: 'Faça login na sua conta Tutti para acessar esta partitura exclusiva.',
+  unauthorized: 'Sua sessão expirou. Faça login novamente para visualizar o PDF.',
+  pro_required: 'Esta partitura exclusiva está disponível para assinantes Tutti Pro Vitalício.',
+  partitura_nao_publicada: 'Esta partitura ainda não está publicada no catálogo.',
+  partitura_not_found: 'Partitura não encontrada no catálogo oficial.',
+  pdf_storage_not_configured: 'Esta partitura ainda não possui arquivo PDF configurado no acervo.',
+  pdf_unavailable: 'O arquivo PDF está temporariamente indisponível. Tente novamente em instantes.',
+  sheet_lookup_failed: 'Não foi possível validar o acesso à partitura neste momento.',
+  supabase_project_mismatch: 'Configuração de armazenamento incompatível com o projeto oficial.',
+};
+
 /**
  * Obtém URL autorizada (ou URL assinada temporária para partituras pagas) via Backend / Edge Function.
  */
@@ -253,6 +274,10 @@ export async function resolvePartituraPdfUrl(partitura: DbPartitura): Promise<{
   protected: boolean;
 }> {
   const isPaid = partitura.categoria === 'paga';
+  const partituraId = String(partitura.id || '').trim();
+  if (!isValidPartituraUuid(partituraId)) {
+    throw new Error(SIGNED_URL_ERROR_MESSAGES.partitura_id_invalido);
+  }
 
   const { data: { session } } = await supabase.auth.getSession();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -264,7 +289,7 @@ export async function resolvePartituraPdfUrl(partitura: DbPartitura): Promise<{
   const res = await fetch('/api/partituras/signed-url', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ partitura_id: partitura.id }),
+    body: JSON.stringify({ partitura_id: partituraId }),
   });
 
   const json = await res.json().catch(() => ({}));
@@ -283,7 +308,11 @@ export async function resolvePartituraPdfUrl(partitura: DbPartitura): Promise<{
       }
       return { url: signed.signedUrl, protected: isPaid };
     }
-    throw new Error(json.error || 'Acesso negado a esta partitura.');
+    const friendlyMessage =
+      (typeof json.error === 'string' && SIGNED_URL_ERROR_MESSAGES[json.error]) ||
+      (typeof json.error === 'string' ? json.error : null) ||
+      'Acesso negado a esta partitura.';
+    throw new Error(friendlyMessage);
   }
 
   if (json.url) {
