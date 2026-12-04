@@ -23,6 +23,7 @@ import { MaestroPanel } from './components/MaestroIA/MaestroPanel';
 import { SheetViewerModal } from './components/SheetMusic/SheetViewerModal';
 import { LocalSheetLibrary } from './components/SheetMusic/LocalSheetLibrary';
 import { CheckoutModal } from './components/Store/CheckoutModal';
+import { isStoreProductUnavailable, withComingSoonShirt } from './services/storeComingSoon';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthModal } from './components/Auth/AuthModal';
 import { ProtectedRoute } from './components/Auth/ProtectedRoute';
@@ -2156,7 +2157,7 @@ const AgendaPage: React.FC = () => {
 
 // 7. LOJA PAGE (Reativada e conectada ao Supabase public.produtos_loja + Galeria de Fotos)
 const LojaPage: React.FC = () => {
-  const { addToCart, cart, openCheckout } = useAppRouter();
+  const { addToCart, cart, openCheckout, showToast } = useAppRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -2205,13 +2206,13 @@ const LojaPage: React.FC = () => {
             order: Number(item.ordem ?? 0),
           };
         });
-        setProducts(mapped);
+        setProducts(withComingSoonShirt(mapped));
       } else {
-        setProducts([]);
+        setProducts(withComingSoonShirt([]));
       }
     } catch (err) {
       console.warn('Erro ao carregar loja:', err);
-      setProducts([]);
+      setProducts(withComingSoonShirt([]));
     } finally {
       setLoading(false);
     }
@@ -2316,6 +2317,7 @@ const LojaPage: React.FC = () => {
               ? Math.round(((product.originalPrice! - product.price) / product.originalPrice!) * 100)
               : 0;
             const gallery = product.images?.length ? product.images : product.image ? [product.image] : [];
+            const unavailable = isStoreProductUnavailable(product);
 
             return (
               <div
@@ -2340,6 +2342,13 @@ const LojaPage: React.FC = () => {
                       <div className="text-5xl text-slate-600">🎷</div>
                     )}
 
+                    {product.comingSoon && (
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-12 pb-5 text-center pointer-events-none">
+                        <span className="inline-block rounded-full border border-amber-300/70 bg-black/75 px-5 py-2 text-sm font-black uppercase tracking-[0.25em] text-amber-200 shadow-lg">
+                          Em Breve
+                        </span>
+                      </div>
+                    )}
                     {product.badge && (
                       <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase shadow">
                         {product.badge}
@@ -2362,8 +2371,8 @@ const LojaPage: React.FC = () => {
                   <div className="p-5 space-y-2">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-cyan-400 font-bold uppercase tracking-wider">{product.category}</span>
-                      <span className={product.inStock ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
-                        {product.inStock ? 'Em estoque' : 'Esgotado'}
+                      <span className={unavailable ? 'text-amber-300 font-bold' : 'text-emerald-400 font-bold'}>
+                        {product.comingSoon ? 'Em Breve' : unavailable ? 'Item Indisponível' : 'Em estoque'}
                       </span>
                     </div>
 
@@ -2406,12 +2415,12 @@ const LojaPage: React.FC = () => {
                       Detalhes
                     </button>
                     <button
-                      onClick={() => addToCart(product)}
-                      disabled={!product.inStock}
-                      className="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:opacity-90 disabled:opacity-40 text-black font-syne font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                      onClick={() => unavailable ? showToast('Item Indisponível') : addToCart(product)}
+                      aria-disabled={unavailable}
+                      className={`flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-syne font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer ${unavailable ? 'opacity-45 grayscale' : 'hover:opacity-90'}`}
                     >
                       <ShoppingCart size={14} />
-                      <span>{product.inStock ? 'Adicionar ao Carrinho' : 'Indisponível'}</span>
+                      <span>{unavailable ? 'Item Indisponível' : 'Adicionar ao Carrinho'}</span>
                     </button>
                   </div>
                 </div>
@@ -2449,11 +2458,16 @@ const LojaPage: React.FC = () => {
               const activeImg = imgs[activeGalleryIdx] || imgs[0];
               return (
                 <div className="space-y-4">
-                  <div className="h-64 sm:h-80 rounded-2xl bg-[#0b0d14] border border-white/10 overflow-hidden flex items-center justify-center">
+                  <div className="h-64 sm:h-80 rounded-2xl bg-[#0b0d14] border border-white/10 overflow-hidden flex items-center justify-center relative">
                     {activeImg ? (
                       <img src={activeImg} alt={selectedProductModal.name} className="w-full h-full object-contain" />
                     ) : (
                       <div className="text-6xl">🎷</div>
+                    )}
+                    {selectedProductModal.comingSoon && (
+                      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/85 border border-amber-300/60 text-amber-200 px-5 py-2 font-black tracking-[0.2em] uppercase text-xs">
+                        Em Breve
+                      </div>
                     )}
                   </div>
 
@@ -2479,8 +2493,8 @@ const LojaPage: React.FC = () => {
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase text-cyan-400">{selectedProductModal.category}</span>
-                <span className={`text-xs font-bold ${selectedProductModal.inStock ? 'text-emerald-400' : 'text-rose-400'}`}>
-                  {selectedProductModal.inStock ? 'Em estoque • Pronta entrega' : 'Esgotado'}
+                <span className={`text-xs font-bold ${isStoreProductUnavailable(selectedProductModal) ? 'text-amber-300' : 'text-emerald-400'}`}>
+                  {selectedProductModal.comingSoon ? 'Em Breve · Lançamento futuro' : isStoreProductUnavailable(selectedProductModal) ? 'Item Indisponível' : 'Em estoque • Pronta entrega'}
                 </span>
               </div>
               <h2 className="text-2xl font-syne font-black text-white">{selectedProductModal.name}</h2>
@@ -2500,14 +2514,18 @@ const LojaPage: React.FC = () => {
 
                 <button
                   onClick={() => {
+                    if (isStoreProductUnavailable(selectedProductModal)) {
+                      showToast('Item Indisponível');
+                      return;
+                    }
                     addToCart(selectedProductModal);
                     setSelectedProductModal(null);
                   }}
-                  disabled={!selectedProductModal.inStock}
-                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-syne font-black text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+                  aria-disabled={isStoreProductUnavailable(selectedProductModal)}
+                  className={`px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-syne font-black text-xs flex items-center justify-center gap-2 cursor-pointer ${isStoreProductUnavailable(selectedProductModal) ? 'opacity-45 grayscale' : 'hover:opacity-90'}`}
                 >
                   <ShoppingCart size={15} />
-                  <span>{selectedProductModal.inStock ? 'Adicionar ao Carrinho' : 'Esgotado'}</span>
+                  <span>{isStoreProductUnavailable(selectedProductModal) ? 'Item Indisponível' : 'Adicionar ao Carrinho'}</span>
                 </button>
               </div>
             </div>
@@ -3210,6 +3228,10 @@ export default function App() {
   }, []);
 
   const addToCart = useCallback((product: Product) => {
+    if (isStoreProductUnavailable(product)) {
+      showToast('Item Indisponível');
+      return;
+    }
     setCart(prev => {
       const existing = prev.find(item => item.product.id === product.id);
       if (existing) {
