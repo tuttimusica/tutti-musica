@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, CheckCircle2, CreditCard, ShieldCheck, Tag, ArrowRight, Loader2, AlertCircle, MapPin } from 'lucide-react';
 import { Product } from '../../data/musicData';
-import { isStoreProductUnavailable } from '../../services/storeComingSoon';
+import { isStoreProductUnavailable, TUTTI_STORE_PHYSICAL_SALES_ENABLED } from '../../services/storeComingSoon';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { OfficialContacts } from '../Common/OfficialContacts';
@@ -67,7 +67,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setErrorMessage(null);
     // A vitrine "Em Breve" e outros itens sem estoque nunca podem
     // iniciar sessão Stripe nem gerar pedido pendente.
-    if (cart.some(item => isStoreProductUnavailable(item.product))) {
+    if (!TUTTI_STORE_PHYSICAL_SALES_ENABLED || cart.some(item => isStoreProductUnavailable(item.product))) {
       setErrorMessage('Item Indisponível');
       return;
     }
@@ -107,31 +107,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         return;
       }
 
-      // If Stripe is not configured on this environment (503), register honestly as pending_payment
+      // Nunca criar pedidos manuais ao receber 503: a loja física está fechada.
       if (res.status === 503) {
-        const orderPayload = {
-          items: cart.map(item => ({
-            id: item.product.id,
-            name: item.product.name,
-            price: item.product.price,
-            quantity: item.quantity,
-            image: item.product.image
-          })),
-          subtotal: rawSubtotal,
-          discount: discountValue,
-          total,
-          coupon: couponCode || null,
-          paymentMethod: 'stripe_pending',
-          status: 'pending_payment',
-          shippingAddress: formData.address,
-          userEmail: user?.email || formData.email
-        };
-
-        const orderId = await createOrderInDb(orderPayload);
-        setGeneratedOrderId(orderId);
-        setStep('pending');
-        onClearCart();
-        return;
+        throw new Error('Item Indisponível');
       }
 
       throw new Error(json.error || 'Não foi possível iniciar o checkout seguro da loja.');
@@ -328,7 +306,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <button
               type="button"
               onClick={handleFinishOrder}
-              disabled={cart.length === 0 || isSubmitting || cart.some(item => isStoreProductUnavailable(item.product))}
+              disabled={cart.length === 0 || isSubmitting || !TUTTI_STORE_PHYSICAL_SALES_ENABLED || cart.some(item => isStoreProductUnavailable(item.product))}
               className="w-full py-4 rounded-2xl font-syne font-bold text-base bg-gradient-to-r from-emerald-400 via-cyan-400 to-violet-500 text-black hover:opacity-95 transition-opacity flex items-center justify-center gap-2 shadow-xl shadow-cyan-500/20 disabled:opacity-60"
             >
               {isSubmitting ? (
