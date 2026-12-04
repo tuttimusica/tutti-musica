@@ -255,7 +255,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
   const [prodDescricao, setProdDescricao] = useState('');
   const [prodPreco, setProdPreco] = useState('');
   const [prodPrecoOriginal, setProdPrecoOriginal] = useState('');
-  const [prodCategoria, setProdCategoria] = useState<'Instrumentos' | 'Acessórios' | 'Livros' | 'Vestuário'>('Acessórios');
+  const [prodCategoria, setProdCategoria] = useState<'Instrumentos' | 'Acessórios' | 'Livros' | 'Vestuário' | 'Camisa'>('Camisa');
   const [prodBadge, setProdBadge] = useState('');
   const [prodInStock, setProdInStock] = useState(true);
   const [prodPublished, setProdPublished] = useState(true);
@@ -2781,6 +2781,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                   <option value="Acessórios">Acessórios</option>
                   <option value="Livros">Livros</option>
                   <option value="Vestuário">Vestuário</option>
+                    <option value="Camisa">Camisa</option>
                 </select>
               </div>
 
