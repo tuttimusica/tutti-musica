@@ -119,6 +119,14 @@ export const StorefrontSandbox:React.FC=()=>{
        <strong>LOJA TUTTI — AMBIENTE DE TESTES.</strong> Produtos, valores e medidas provisórios. Compras, Pix, cartão e etiquetas reais estão desativados.
      </div>
      <div className="flex items-center gap-3"><ShoppingBag className="text-cyan-400"/><h1 className="text-3xl font-black">Loja Tutti · Camisas</h1></div>
+     {typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('store_checkout')==='success'&&
+       <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
+         Você retornou da Stripe de testes. Isso NÃO confirma o pagamento. O status final depende do webhook autenticado no Supabase.
+       </div>}
+     {typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('store_checkout')==='cancel'&&
+       <div role="status" className="rounded-xl border border-slate-500/30 p-4 text-sm text-slate-200">
+         Checkout de testes cancelado. Se uma reserva foi criada, será liberada após confirmação do evento de cancelamento ou expiração da Stripe.
+       </div>}
      {loading?<div className="flex items-center gap-2"><Loader2 className="animate-spin"/> Carregando produtos...</div>:
       !products.length?<div className="rounded-2xl border border-white/10 p-8 text-slate-300">Nenhum produto publicado no banco de testes. O cadastro administrativo poderá publicar produtos após validação.</div>:
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
