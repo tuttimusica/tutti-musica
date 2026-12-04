@@ -2888,7 +2888,8 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                               </button>
                             </div>
                           </div>
-                          {prod.id === 6 && <StoreVariantsAdmin productId={prod.id} images={prod.imagens || []} />}
+                          {prod.id === 6 && <StoreVariantsAdmin productId={prod.id} images={prod.imagens || []}
+                            onAvailabilityChange={available=>setStoreProducts(prev=>prev.map(p=>p.id===prod.id?{...p,em_estoque:available}:p))} />}
                         </div>
                       );
                     })}
