@@ -1,5 +1,6 @@
 import React, {useEffect,useState} from 'react';
 import {supabase} from '../../lib/supabase';
+import {StoreAddressSandbox} from './StoreAddressSandbox';
 import {Loader2, Package, MapPin, ShoppingBag, Truck, ShieldCheck} from 'lucide-react';
 
 type ProductRow={id:number;nome:string;descricao:string;preco:number;categoria:string;imagem_principal:string|null;imagens:string[];em_estoque:boolean;publicado:boolean};
@@ -86,6 +87,7 @@ export const StorefrontSandbox:React.FC=()=>{
            <p className="text-xs text-slate-400">Origem: 26115-490 · Frete depende de credenciais Sandbox e medidas definitivas da embalagem.</p>
           </div>
           {error&&<div role="alert" className="text-rose-300 text-sm bg-rose-500/10 rounded-lg p-3">{error}</div>}
+          <StoreAddressSandbox onPostalCode={(postal)=>setCep(postal)} />
           <button disabled className="w-full bg-slate-700 text-slate-300 p-4 rounded-xl font-bold cursor-not-allowed flex justify-center items-center gap-2"><ShieldCheck size={18}/> Checkout real bloqueado durante os testes</button>
           <p className="text-xs text-slate-400">Pagamento por cartão/Pix, endereçamento completo, estoque e etiqueta de envio serão conectados após aprovação dos testes e regularização necessária.</p>
         </div>
