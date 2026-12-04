@@ -1,4 +1,4 @@
-import React, {useEffect,useMemo,useState} from 'react';
+import React, {useEffect,useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {Loader2, Package, MapPin, ShoppingBag, Truck, ShieldCheck} from 'lucide-react';
 
@@ -36,7 +36,6 @@ export const StorefrontSandbox:React.FC=()=>{
  const subtotal=price*quantity;
  const discount=quantity>=4?Math.round(subtotal*10)/100:0;
  const total=subtotal-discount;
- const canOrder=Boolean(current&&(current.estoque_disponivel>=quantity||current.permite_encomenda));
  const colors=[...new Set(available.map(v=>v.cor))];
  const sizes=['P','M','G','GG','G1'];
  const image=product?.imagem_principal||product?.imagens?.[0]||'';
