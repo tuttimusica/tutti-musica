@@ -48,7 +48,7 @@ export const StoreOperationsAdmin:React.FC=()=>{
      reference:x?.etiqueta_ref||'',state:x?.status||'pendente',
      notes:x?.observacoes_internas||''});
  },[chosen,orders]);
- const run=async(fn:()=>Promise<{error:any}>,ok:string)=>{
+ const run=async(fn:()=>PromiseLike<{error:any}>,ok:string)=>{
    if(busy)return;setBusy(true);setMessage('');
    try{const response=await fn();if(response.error)throw response.error;setMessage(ok);await load();}
    catch(e){setMessage(e instanceof Error?e.message:'Operação recusada pelo servidor.');}
