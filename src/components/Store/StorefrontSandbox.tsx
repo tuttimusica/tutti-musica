@@ -48,10 +48,9 @@ export const StorefrontSandbox:React.FC=()=>{
    if(!session?.access_token){setError('Para cotar no ambiente de testes, faça login com uma conta do Supabase de testes.');return;}
    setQuoting(true);
    try{
-     const response=await fetch('/api/store/shipping-quote',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},body:JSON.stringify({cep:clean,varianteId:current.id,quantidade:quantity})});
-     const json=await response.json().catch(()=>({}));
-     if(!response.ok)throw Error(json.error==='shipping_provider_not_connected'?'Melhor Envio Sandbox ainda não está conectado. Nenhum frete será cobrado.':json.error||'Não foi possível consultar fretes.');
-     setQuotes(json.quotes||[]);
+     const {data:json,error:edgeError}=await supabase.functions.invoke('store-shipping-quote',{body:{cep:clean,varianteId:current.id,quantidade:quantity}});
+     if(edgeError||json?.error)throw Error(json?.error==='shipping_provider_not_connected'?'Melhor Envio Sandbox ainda não está conectado. Nenhum frete será cobrado.':json?.error||edgeError?.message||'Não foi possível consultar fretes.');
+     setQuotes(json?.quotes||[]);
    }catch(e){setError(e instanceof Error?e.message:'Falha ao consultar cotação.');}finally{setQuoting(false);}
  };
  return <div className="min-h-screen bg-[#0b0d14] text-white py-10 px-4 sm:px-8">
