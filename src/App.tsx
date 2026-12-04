@@ -23,6 +23,7 @@ import { MaestroPanel } from './components/MaestroIA/MaestroPanel';
 import { SheetViewerModal } from './components/SheetMusic/SheetViewerModal';
 import { LocalSheetLibrary } from './components/SheetMusic/LocalSheetLibrary';
 import { CheckoutModal } from './components/Store/CheckoutModal';
+import { StorefrontSandbox } from './components/Store/StorefrontSandbox';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthModal } from './components/Auth/AuthModal';
 import { ProtectedRoute } from './components/Auth/ProtectedRoute';
@@ -3321,7 +3322,7 @@ export default function App() {
             )}
             {visitedTabs.has('/loja') && (
               <div style={{ display: currentPath === '/loja' ? 'block' : 'none' }}>
-                <LojaPage />
+                {import.meta.env.VITE_TUTTI_STORE_STAGING_ENABLED === 'true' ? <StorefrontSandbox /> : <LojaPage />}
               </div>
             )}
             {visitedTabs.has('/perfil') && (
