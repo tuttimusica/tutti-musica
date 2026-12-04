@@ -541,6 +541,7 @@ async function startServer() {
                 { onConflict: 'user_id,partitura_id' }
               );
             }
+            // A compra de uma partitura não pode criar uma assinatura.
             break;
           }
 
