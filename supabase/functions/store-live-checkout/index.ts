@@ -2,10 +2,10 @@
 import Stripe from 'npm:stripe@23.1.0';
 import {createClient} from 'npm:@supabase/supabase-js@2';
 const PROJECT='viwxalwpvuvgcyxsdjbi';
-const PREVIEW='https://tutti-musica.vercel.app';
-const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':PREVIEW,'Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Access-Control-Allow-Methods':'POST,OPTIONS'}});
+const PRODUCTION_SITE='https://tutti-musica.vercel.app';
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':PRODUCTION_SITE,'Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Access-Control-Allow-Methods':'POST,OPTIONS'}});
 function envSecret(){return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||Deno.env.get('TUTTI_STORE_PROD_SERVICE_ROLE_KEY')||'';}
-function sandboxConfig(){
+function liveConfig(){
   const url=Deno.env.get('SUPABASE_URL')||'';
   let host='';try{host=new URL(url).hostname}catch{}
   const stripeKey=Deno.env.get('TUTTI_STORE_LIVE_SECRET_KEY')||'';
@@ -24,8 +24,8 @@ Deno.serve(async req=>{
  if(req.method==='OPTIONS')return json({ok:true});
  if(req.method!=='POST')return json({error:'method_not_allowed'},405);
  const origin=req.headers.get('origin');
- if(origin&&origin!==PREVIEW)return json({error:'invalid_origin'},403);
- const config=sandboxConfig();
+ if(origin&&origin!==PRODUCTION_SITE)return json({error:'invalid_origin'},403);
+ const config=liveConfig();
  if(!config)return json({error:'store_live_checkout_disabled'},503);
  const authHeader=req.headers.get('authorization')||'';
  const token=/^Bearer\s+(.+)$/i.exec(authHeader)?.[1];
@@ -82,8 +82,8 @@ Deno.serve(async req=>{
        ...(freightCents>0?[{price_data:{currency:'brl',product_data:{name:'Frete '+freight.carrier+' — '+freight.name},unit_amount:freightCents},quantity:1}]:[])
      ],
      metadata:{store:'tutti_store_live',order_id:order.id,environment:PROJECT},
-     success_url:PREVIEW+'/loja?store_checkout=success',
-     cancel_url:PREVIEW+'/loja?store_checkout=cancel',
+     success_url:PRODUCTION_SITE+'/loja?store_checkout=success',
+     cancel_url:PRODUCTION_SITE+'/loja?store_checkout=cancel',
    },{idempotencyKey:'tutti-live-order-'+order.id});
    createdSessionId=session.id;
    if(!session.url||session.livemode!==true)throw Error('unsafe_stripe_session');
