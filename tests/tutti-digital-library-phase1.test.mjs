@@ -24,7 +24,7 @@ test('purchases and book access cannot be granted from clients',()=>{
  assert.doesNotMatch(db,/grant insert[^;]+public\.livros_acessos/);
  assert.match(db,/user_id=\(select auth\.uid\(\)\)/);
 });
-test('staging-only visibility and no production intervention',()=>{
- assert.match(app,/SUPABASE_PROJECT_ID === 'vscuqfoyrycfzthexvjy' && <DigitalLibraryShowcase/);
- assert.match(panel,/SUPABASE_PROJECT_ID === 'vscuqfoyrycfzthexvjy' && activeTab === 'livros_digitais'/);
+test('library enabled only for authorized Tutti environments, still no purchases',()=>{
+ assert.match(app,/\['viwxalwpvuvgcyxsdjbi','vscuqfoyrycfzthexvjy'\]\.includes\(SUPABASE_PROJECT_ID\) && <DigitalLibraryShowcase/);
+ assert.match(panel,/\['viwxalwpvuvgcyxsdjbi','vscuqfoyrycfzthexvjy'\]\.includes\(SUPABASE_PROJECT_ID\) && activeTab === 'livros_digitais'/);
 });
