@@ -1,4 +1,5 @@
-import React,{useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
+import {cleanCep,lookupCep} from '../../services/cepService';
 import {supabase} from '../../lib/supabase';
 type Address={destinatario:string;telefone:string;cep:string;logradouro:string;numero:string;complemento:string;bairro:string;cidade:string;uf:string};
 const empty:Address={destinatario:'',telefone:'',cep:'',logradouro:'',numero:'',complemento:'',bairro:'',cidade:'',uf:''};
@@ -11,6 +12,34 @@ export const StoreAddressSandbox:React.FC<{onPostalCode:(cep:string)=>void}>=({o
  const [value,setValue]=useState<Address>(empty);
  const [message,setMessage]=useState('');
  const [saving,setSaving]=useState(false);
+ const [loadingCep,setLoadingCep]=useState(false);
+ const [cepMessage,setCepMessage]=useState('');
+ const requestRef=useRef(0);
+ useEffect(()=>{
+   const cep=cleanCep(value.cep);
+   const current=++requestRef.current;
+   if(cep.length!==8){setCepMessage('');setLoadingCep(false);return;}
+   const controller=new AbortController();
+   setLoadingCep(true);
+   const handle=setTimeout(async()=>{
+     try{
+       const found=await lookupCep(cep,controller.signal);
+       if(current!==requestRef.current)return;
+       if(!found){setCepMessage('CEP não encontrado. Confira e preencha o endereço manualmente.');return;}
+       setValue(v=>cleanCep(v.cep)===cep?{...v,
+         logradouro:found.logradouro||v.logradouro,
+         bairro:found.bairro||v.bairro,
+         cidade:found.cidade,uf:found.uf
+       }:v);
+       setCepMessage('CEP consultado. Confirme os dados e informe o número.');
+     }catch(e){
+       if(current===requestRef.current&&!controller.signal.aborted)
+         setCepMessage('Não foi possível consultar automaticamente. Informe o endereço manualmente.');
+     }finally{if(current===requestRef.current)setLoadingCep(false);}
+   },400);
+   return()=>{clearTimeout(handle);controller.abort();};
+ },[value.cep]);
+
  const save=async()=>{
   setMessage('');
   const cep=value.cep.replace(/\D/g,''),uf=value.uf.trim().toUpperCase(),phone=value.telefone.replace(/\D/g,'');
@@ -29,6 +58,8 @@ export const StoreAddressSandbox:React.FC<{onPostalCode:(cep:string)=>void}>=({o
  return <section className="rounded-xl border border-white/10 bg-[#151a26] p-4 space-y-3">
   <h3 className="text-base font-bold text-white">Endereço para entrega · teste</h3>
   <p className="text-xs text-slate-400">Os dados são armazenados somente no banco isolado de testes, mediante login. Não gera pedido.</p>
+  {loadingCep&&<p role="status" className="text-xs text-cyan-300">Consultando CEP...</p>}
+  {cepMessage&&<p role="status" className="text-xs text-slate-300">{cepMessage}</p>}
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{specs.map(([field,label,required])=><label key={field} className="text-xs text-slate-300">
     {label}{required?' *':''}
     <input value={value[field]} maxLength={field==='uf'?2:field==='cep'?9:180}
