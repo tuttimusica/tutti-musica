@@ -1,4 +1,5 @@
 import { StoreVariantsAdmin } from '../Store/StoreVariantsAdmin';
+import { StoreOperationsAdmin } from '../Store/StoreOperationsAdmin';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   LayoutDashboard, Globe, Music, Star, Users, UserCheck, 
@@ -2776,6 +2777,8 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                   <span>Adicionar Produto</span>
                 </button>
               </div>
+
+              <StoreOperationsAdmin />
 
               {/* Search & Category Filter */}
               <div className="bg-[#0b0d14] p-4 rounded-2xl border border-white/10 flex flex-col sm:flex-row items-center gap-3">
