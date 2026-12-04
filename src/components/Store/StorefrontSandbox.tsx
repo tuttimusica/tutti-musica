@@ -25,6 +25,9 @@ export const StorefrontSandbox:React.FC=()=>{
  const [checkingOrder,setCheckingOrder]=useState(false);
  const [orderPreview,setOrderPreview]=useState<{total_without_shipping:number;stock_available:number;can_fulfill:boolean;mode:string;promotion_percent:number}|null>(null);
  const [orderMessage,setOrderMessage]=useState('');
+ const [savedAddressId,setSavedAddressId]=useState('');
+ const [stripeStarting,setStripeStarting]=useState(false);
+ const [stripeMessage,setStripeMessage]=useState('');
 
  useEffect(()=>{let active=true; (async()=>{
    const [p,v]=await Promise.all([
@@ -46,7 +49,32 @@ export const StorefrontSandbox:React.FC=()=>{
  const colors=[...new Set(available.map(v=>v.cor))];
  const sizes=['P','M','G','GG','G1'];
  const image=product?.imagem_principal||product?.imagens?.[0]||'';
- const reviewOrder=async()=>{
+ const startTestCheckout=async()=>{
+   setStripeMessage('');
+   if(!current||!savedAddressId||!selectedService){
+     setStripeMessage('Salve o endereço e selecione uma modalidade de frete antes do checkout de testes.');return;
+   }
+   if(current.estoque_disponivel<quantity){setStripeMessage('Sem estoque demonstrativo suficiente.');return;}
+   setStripeStarting(true);
+   try{
+     const {data:{session}}=await supabase.auth.getSession();
+     if(!session?.access_token)throw Error('Entre com uma conta do Supabase de testes.');
+     const {data,error}=await supabase.functions.invoke('store-stripe-checkout',{
+       body:{variantId:current.id,quantity,addressId:savedAddressId,serviceId:selectedService}
+     });
+     if(error||data?.error){
+       if(data?.error==='stripe_test_checkout_not_configured')throw Error('Checkout de teste ainda bloqueado. Credenciais Stripe e webhook precisam ser configurados.');
+       throw Error(data?.error||error?.message||'Falha ao criar checkout de teste.');
+     }
+     if(data?.sandbox!==true||typeof data.url!=='string')throw Error('Resposta inválida do checkout.');
+     const target=new URL(data.url);
+     if(target.protocol!=='https:'||!target.hostname.endsWith('.stripe.com'))
+       throw Error('URL não pertence à Stripe.');
+     window.location.assign(target.href);
+   }catch(e){setStripeMessage(e instanceof Error?e.message:'Falha no checkout.');}
+   finally{setStripeStarting(false)}
+ };
+  const reviewOrder=async()=>{
    setOrderMessage('');setOrderPreview(null);
    if(!current){setOrderMessage('Selecione uma cor e tamanho disponíveis.');return;}
    setCheckingOrder(true);
@@ -124,7 +152,11 @@ export const StorefrontSandbox:React.FC=()=>{
            <p className="text-xs text-slate-400">Origem: 26115-490 · A cotação exige conta de teste, autorização Sandbox e medidas de embalagem. Não gera cobrança.</p>
           </div>
           {error&&<div role="alert" className="text-rose-300 text-sm bg-rose-500/10 rounded-lg p-3">{error}</div>}
-          <StoreAddressSandbox onPostalCode={(postal)=>setCep(postal)} />
+          <StoreAddressSandbox
+             onPostalCode={(postal)=>{setCep(postal);setQuotes([]);setSelectedService('');}}
+             onSavedAddress={(id,postal)=>{setSavedAddressId(id);setCep(postal);setQuotes([]);setSelectedService('');}}
+             onDirty={()=>setSavedAddressId('')}
+          />
           <button onClick={reviewOrder} disabled={!current||checkingOrder} className="w-full border border-cyan-500/50 bg-cyan-500/10 text-cyan-200 p-4 rounded-xl font-bold disabled:opacity-50">
             {checkingOrder?'Verificando...':'Conferir preço e estoque no servidor (sem pagar)'}
           </button>
@@ -137,6 +169,11 @@ export const StorefrontSandbox:React.FC=()=>{
             <p className="text-xs text-amber-300">Nenhum pedido, reserva ou pagamento foi realizado.</p>
           </div>}
           {orderMessage&&<p role="status" className="text-xs text-amber-200">{orderMessage}</p>}
+          <button type="button" disabled={stripeStarting||!current||!savedAddressId||!selectedService||current.estoque_disponivel<quantity}
+             onClick={startTestCheckout} className="w-full bg-emerald-600 text-black p-4 rounded-xl font-bold disabled:opacity-40">
+            {stripeStarting?'Iniciando Stripe de testes...':'Abrir Stripe em modo de teste'}
+          </button>
+          {stripeMessage&&<p role="status" className="text-xs text-amber-300">{stripeMessage}</p>}
           <button disabled className="w-full bg-slate-700 text-slate-300 p-4 rounded-xl font-bold cursor-not-allowed flex justify-center items-center gap-2"><ShieldCheck size={18}/> Checkout real bloqueado durante os testes</button>
           <p className="text-xs text-slate-400">Pagamento por cartão/Pix, endereçamento completo, estoque e etiqueta de envio serão conectados após aprovação dos testes e regularização necessária.</p>
         </div>
