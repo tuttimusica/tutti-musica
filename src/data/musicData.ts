@@ -69,7 +69,7 @@ export interface Product {
   name: string;
   price: number;
   originalPrice?: number;
-  category: 'Acessórios' | 'Instrumentos' | 'Vestuário' | 'Livros';
+  category: 'Acessórios' | 'Instrumentos' | 'Vestuário' | 'Livros' | 'Camisa';
   image: string;
   images?: string[];
   rating: number;
