@@ -1333,7 +1333,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
     setProdCategoria('Acessórios');
     setProdBadge('');
     setProdInStock(true);
-    setProdPublished(true);
+    setProdPublished(false);
     setProdOrder(String(storeProducts.length + 1));
     setProdImages([]);
     setProdMainImage('');
@@ -1350,7 +1350,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
     setProdCategoria((prod.categoria as any) || 'Acessórios');
     setProdBadge(prod.badge || '');
     setProdInStock(prod.em_estoque);
-    setProdPublished(prod.publicado);
+    setProdPublished(false);
     setProdOrder(String(prod.ordem ?? 0));
     const imgs = prod.imagens?.length ? prod.imagens : prod.imagem_principal ? [prod.imagem_principal] : [];
     setProdImages(imgs);
@@ -1455,7 +1455,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
         categoria: prodCategoria,
         badge: prodBadge.trim() || null,
         em_estoque: prodInStock,
-        publicado: prodPublished,
+        publicado: false, // Comercialização de camisas ainda bloqueada no banco oficial.
         ordem: Number(prodOrder) || 0,
         imagens: prodImages,
         imagem_principal: coverImage,
@@ -1503,7 +1503,11 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
   };
 
   const handleToggleProductPublished = async (prod: StoreDbProduct) => {
-    const nextPub = !prod.publicado;
+    if (!prod.publicado) {
+      showToast('A publicação comercial da Loja Tutti ainda não foi liberada. O produto permanece em rascunho.');
+      return;
+    }
+    const nextPub = false;
     try {
       const { error } = await supabase
         .from('produtos_loja')
@@ -3911,10 +3915,11 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                 <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={prodPublished}
-                    onChange={e => setProdPublished(e.target.checked)}
+                    checked={false}
+                    disabled
+                    onChange={() => {}}
                   />
-                  <span>Publicado na Loja Tutti</span>
+                  <span>Publicado na Loja Tutti (bloqueado até o lançamento)</span>
                 </label>
               </div>
 
@@ -3932,7 +3937,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                   className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-syne font-black flex items-center gap-2 cursor-pointer"
                 >
                   {isSavingProduct ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
-                  <span>{editingProduct ? 'Atualizar Produto' : 'Publicar Produto'}</span>
+                  <span>{editingProduct ? 'Atualizar Rascunho' : 'Salvar Rascunho'}</span>
                 </button>
               </div>
             </form>
