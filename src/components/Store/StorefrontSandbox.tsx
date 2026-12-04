@@ -20,6 +20,8 @@ export const StorefrontSandbox:React.FC=()=>{
  const [quoting,setQuoting]=useState(false);
  const [error,setError]=useState('');
  const [quotes,setQuotes]=useState<Quote[]>([]);
+ const [selectedService,setSelectedService]=useState<string>('');
+ const [quoteNote,setQuoteNote]=useState<string>('');
  useEffect(()=>{let active=true; (async()=>{
    const [p,v]=await Promise.all([
      supabase.from('produtos_loja').select('id,nome,descricao,preco,categoria,imagem_principal,imagens,em_estoque,publicado').eq('publicado',true).order('id',{ascending:false}),
@@ -41,7 +43,7 @@ export const StorefrontSandbox:React.FC=()=>{
  const sizes=['P','M','G','GG','G1'];
  const image=product?.imagem_principal||product?.imagens?.[0]||'';
  const quoteShipping=async()=>{
-   setError('');setQuotes([]);
+   setError('');setQuotes([]);setSelectedService('');setQuoteNote('');
    const clean=cep.replace(/\D/g,'');
    if(!current||clean.length!==8){setError('Selecione cor, tamanho e CEP válido.');return;}
    const {data:{session}}=await supabase.auth.getSession();
@@ -49,8 +51,21 @@ export const StorefrontSandbox:React.FC=()=>{
    setQuoting(true);
    try{
      const {data:json,error:edgeError}=await supabase.functions.invoke('store-shipping-quote',{body:{cep:clean,varianteId:current.id,quantidade:quantity}});
-     if(edgeError||json?.error)throw Error(json?.error==='shipping_provider_not_connected'?'Melhor Envio Sandbox ainda não está conectado. Nenhum frete será cobrado.':json?.error||edgeError?.message||'Não foi possível consultar fretes.');
-     setQuotes(json?.quotes||[]);
+     if(edgeError||json?.error){
+       const translations:Record<string,string>={
+         shipping_provider_not_connected:'Melhor Envio Sandbox não conectado. É necessário autorizar o aplicativo no ambiente de testes.',
+         carrier_authorization_required:'A autorização do Melhor Envio Sandbox expirou ou não tem permissão de cotação.',
+         carrier_rate_limited:'Limite temporário de consultas do Melhor Envio atingido. Tente novamente mais tarde.',
+         carrier_quote_failed:'O Melhor Envio não conseguiu calcular fretes para este pacote/CEP.',
+         shipping_service_unavailable:'O Melhor Envio Sandbox está temporariamente indisponível.',
+         variant_not_available:'Esta variação não está mais disponível para cotação.',
+         package_measurements_missing:'Faltam peso e dimensões de embalagem para cotação.',
+       };
+       throw Error(translations[json?.error]||json?.error||edgeError?.message||'Falha na consulta de frete.');
+     }
+     const received=(Array.isArray(json?.quotes)?json.quotes:[]) as Quote[];
+     setQuotes(received);
+     setQuoteNote(received.length?'Resultado simulado do Sandbox — nenhum frete foi contratado.':'Nenhum serviço disponível para o CEP e pacote informados no Sandbox.');
    }catch(e){setError(e instanceof Error?e.message:'Falha ao consultar cotação.');}finally{setQuoting(false);}
  };
  return <div className="min-h-screen bg-[#0b0d14] text-white py-10 px-4 sm:px-8">
@@ -71,10 +86,10 @@ export const StorefrontSandbox:React.FC=()=>{
           <p className="text-sm text-slate-300">{product?.descricao}</p>
           <p className="text-3xl font-black text-cyan-300">{money(price)}</p>
           <fieldset className="space-y-2"><legend className="text-xs uppercase tracking-wider text-slate-400">Cor</legend>
-          <div className="flex flex-wrap gap-2">{colors.map(c=><button type="button" key={c} onClick={()=>{setColor(c);setQuotes([]);}} className={`px-4 py-2 rounded-lg border ${color===c?'border-cyan-400 bg-cyan-500/20':'border-white/20'}`}>{c}</button>)}</div></fieldset>
+          <div className="flex flex-wrap gap-2">{colors.map(c=><button type="button" key={c} onClick={()=>{setColor(c);setQuotes([]);setSelectedService('');setQuoteNote('');}} className={`px-4 py-2 rounded-lg border ${color===c?'border-cyan-400 bg-cyan-500/20':'border-white/20'}`}>{c}</button>)}</div></fieldset>
           <fieldset className="space-y-2"><legend className="text-xs uppercase tracking-wider text-slate-400">Tamanho</legend>
-          <div className="flex flex-wrap gap-2">{sizes.map(t=><button type="button" key={t} onClick={()=>{setSize(t);setQuotes([]);}} disabled={!available.some(v=>v.cor===color&&v.tamanho===t)} className={`px-3 py-2 rounded-lg border disabled:opacity-30 ${size===t?'border-cyan-400 bg-cyan-500/20':'border-white/20'}`}>{t}</button>)}</div></fieldset>
-          <div className="flex items-center gap-3"><label htmlFor="store-qty" className="text-sm text-slate-300">Quantidade</label><input id="store-qty" type="number" min={1} max={10} value={quantity} onChange={e=>{setQuantity(Math.max(1,Math.min(10,Number(e.target.value)||1)));setQuotes([]);}} className="w-20 bg-[#202635] p-2 rounded-lg border border-white/20"/></div>
+          <div className="flex flex-wrap gap-2">{sizes.map(t=><button type="button" key={t} onClick={()=>{setSize(t);setQuotes([]);setSelectedService('');setQuoteNote('');}} disabled={!available.some(v=>v.cor===color&&v.tamanho===t)} className={`px-3 py-2 rounded-lg border disabled:opacity-30 ${size===t?'border-cyan-400 bg-cyan-500/20':'border-white/20'}`}>{t}</button>)}</div></fieldset>
+          <div className="flex items-center gap-3"><label htmlFor="store-qty" className="text-sm text-slate-300">Quantidade</label><input id="store-qty" type="number" min={1} max={10} value={quantity} onChange={e=>{setQuantity(Math.max(1,Math.min(10,Number(e.target.value)||1)));setQuotes([]);setSelectedService('');setQuoteNote('');}} className="w-20 bg-[#202635] p-2 rounded-lg border border-white/20"/></div>
           <div className="flex items-center gap-2 text-sm text-slate-300"><Package size={16}/>{current?current.estoque_disponivel>0?`${current.estoque_disponivel} unidade(s) em estoque`:current.permite_encomenda?'Disponível sob encomenda':'Sem estoque — não disponível':'Selecione uma variante válida'}</div>
           <div className="rounded-xl bg-[#151a26] border border-white/10 p-4 space-y-2">
             <div className="flex justify-between"><span>Produtos</span><strong>{money(subtotal)}</strong></div>
@@ -82,9 +97,14 @@ export const StorefrontSandbox:React.FC=()=>{
             <div className="flex justify-between border-t border-white/10 pt-2"><strong>Total sem frete</strong><strong>{money(total)}</strong></div>
           </div>
           <div className="space-y-2"><label htmlFor="store-cep" className="text-sm font-bold flex items-center gap-2"><MapPin size={16}/> Calcular entrega</label>
-           <div className="flex flex-wrap gap-2"><input id="store-cep" value={cep} onChange={e=>setCep(e.target.value)} placeholder="CEP de destino" inputMode="numeric" maxLength={9} className="flex-1 min-w-36 bg-[#202635] p-3 rounded-xl border border-white/20"/><button type="button" onClick={quoteShipping} disabled={quoting||!current} className="bg-cyan-500 text-black px-5 rounded-xl font-bold disabled:opacity-50">{quoting?'Consultando...':'Calcular frete'}</button></div>
-           {quotes.map(q=><div key={q.serviceId} className="flex justify-between text-sm border border-white/10 rounded-lg p-3"><span><Truck size={14} className="inline"/> {q.carrier} · {q.service} · {q.days??'—'} dias</span><strong>{money(q.price)}</strong></div>)}
-           <p className="text-xs text-slate-400">Origem: 26115-490 · Frete depende de credenciais Sandbox e medidas definitivas da embalagem.</p>
+           <div className="flex flex-wrap gap-2"><input id="store-cep" value={cep} onChange={e=>{setCep(e.target.value);setQuotes([]);setSelectedService('');setQuoteNote('');}} placeholder="CEP de destino" inputMode="numeric" maxLength={9} className="flex-1 min-w-36 bg-[#202635] p-3 rounded-xl border border-white/20"/><button type="button" onClick={quoteShipping} disabled={quoting||!current} className="bg-cyan-500 text-black px-5 rounded-xl font-bold disabled:opacity-50">{quoting?'Consultando...':'Calcular frete'}</button></div>
+           {quotes.map(q=><label key={q.serviceId} className={`flex items-center justify-between gap-3 text-sm border rounded-lg p-3 cursor-pointer ${selectedService===q.serviceId?'border-cyan-400':'border-white/10'}`}>
+             <span className="flex items-start gap-2"><input type="radio" name="frete-sandbox" checked={selectedService===q.serviceId} onChange={()=>setSelectedService(q.serviceId)}/><span><Truck size={14} className="inline"/> {q.carrier} · {q.service}<span className="block text-xs text-slate-400">Transporte: {q.days===null?'prazo indisponível':`${q.days} dias úteis`}; mais 3–5 dias úteis de preparação</span></span></span>
+             <strong className="whitespace-nowrap">{money(q.price)}</strong>
+           </label>)}
+           {selectedService&&quotes.some(q=>q.serviceId===selectedService)&&<div className="rounded-lg border border-cyan-500/30 p-3 flex justify-between text-sm"><strong>Produtos + frete (simulação)</strong><strong>{money(total+(quotes.find(q=>q.serviceId===selectedService)?.price||0))}</strong></div>}
+           {quoteNote&&<p role="status" className="text-xs text-amber-200">{quoteNote}</p>}
+           <p className="text-xs text-slate-400">Origem: 26115-490 · A cotação exige conta de teste, autorização Sandbox e medidas de embalagem. Não gera cobrança.</p>
           </div>
           {error&&<div role="alert" className="text-rose-300 text-sm bg-rose-500/10 rounded-lg p-3">{error}</div>}
           <StoreAddressSandbox onPostalCode={(postal)=>setCep(postal)} />
