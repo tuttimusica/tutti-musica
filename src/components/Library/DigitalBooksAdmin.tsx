@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {BookOpen,Upload,Plus,ShieldCheck,FileText,RefreshCw} from 'lucide-react';
+import { DigitalBooksOrdersAdmin } from './DigitalBooksOrdersAdmin';
 type Book={id:string;titulo:string;autor:string;descricao:string;instrumento:string;nivel:string;preco:number;capa_url:string|null;status:string;ordem:number};
 const opts=['Geral','Saxofone Alto','Saxofone Tenor','Teclado','Violão','Teoria Musical','Harmonia','Outros'];
 export const DigitalBooksAdmin:React.FC=()=>{
@@ -124,6 +125,7 @@ export const DigitalBooksAdmin:React.FC=()=>{
       <label className="block text-xs text-slate-300">Enviar nova versão do livro (máximo 50 MB)<input disabled={busy} type="file" accept="application/pdf,.pdf" onChange={e=>{void uploadPdf(b,e.target.files?.[0]||null);e.target.value='';}} className="block mt-2 text-xs w-full"/></label><p className="text-xs text-slate-400">O arquivo é privado. Versão enviada nesta sessão: {fileVersions[b.id]||'—'}.</p></div>}
    </div>)}
   </div>
+  <DigitalBooksOrdersAdmin />
   {notice&&<p role="status" className="border border-cyan-500/20 bg-cyan-500/10 text-cyan-100 rounded-lg p-3 text-xs">{notice}</p>}
  </div>;
 };
