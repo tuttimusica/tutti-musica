@@ -78,6 +78,7 @@ export interface Product {
   description: string;
   inStock: boolean;
   published?: boolean;
+  comingSoon?: boolean;
   order?: number;
 }
 
