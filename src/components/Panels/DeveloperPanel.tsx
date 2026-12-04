@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { StoreVariantsAdmin } from '../Store/StoreVariantsAdmin';
 import { 
   LayoutDashboard, Globe, Music, Star, Users, UserCheck, 
   Clock, CheckCircle2, XCircle, AlertCircle, 
@@ -1464,14 +1465,17 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
       };
 
       if (editingProduct) {
+        const updatePayload = editingProduct.id === 6
+          ? Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'em_estoque'))
+          : payload;
         const { error } = await supabase
           .from('produtos_loja')
-          .update(payload)
+          .update(updatePayload)
           .eq('id', editingProduct.id);
         if (error) throw error;
 
         setStoreProducts(prev =>
-          prev.map(p => (p.id === editingProduct.id ? { ...p, ...payload, id: editingProduct.id } : p))
+          prev.map(p => (p.id === editingProduct.id ? { ...p, ...updatePayload, id: editingProduct.id } : p))
         );
         showToast(`Produto "${payload.nome}" atualizado na Loja Tutti!`);
       } else {
@@ -2849,6 +2853,11 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                               >
                                 {prod.publicado ? 'Ocultar' : 'Publicar'}
                               </button>
+                              {prod.id === 6 ? (
+                                <span className="px-2.5 py-1.5 rounded-xl font-bold text-[11px] bg-cyan-500/10 text-cyan-200 border border-cyan-500/20">
+                                  {prod.em_estoque ? 'Estoque por tamanhos' : 'Sem estoque físico'}
+                                </span>
+                              ) : (
                               <button
                                 onClick={() => handleToggleProductStock(prod)}
                                 className={`px-2.5 py-1.5 rounded-xl font-bold text-[11px] cursor-pointer ${
@@ -2859,6 +2868,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                               >
                                 {prod.em_estoque ? 'Em Estoque' : 'Esgotado'}
                               </button>
+                              )}
                             </div>
 
                             <div className="flex items-center gap-1.5">
@@ -2878,6 +2888,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                               </button>
                             </div>
                           </div>
+                          {prod.id === 6 && <StoreVariantsAdmin productId={prod.id} images={prod.imagens || []} />}
                         </div>
                       );
                     })}
@@ -3906,7 +3917,8 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                 <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={prodInStock}
+                    checked={editingProduct?.id === 6 ? editingProduct.em_estoque : prodInStock}
+                    disabled={editingProduct?.id === 6}
                     onChange={e => setProdInStock(e.target.checked)}
                   />
                   <span>Produto disponível em estoque</span>
