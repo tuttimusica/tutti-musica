@@ -10,7 +10,7 @@ type Variant = {
 const colors=['Preta','Branca'] as const;
 const sizes=['P','M','G','GG','G1'] as const;
 
-export const StoreVariantsAdmin:React.FC<{productId:number; images:string[]}>=({productId,images})=>{
+export const StoreVariantsAdmin:React.FC<{productId:number; images:string[];onAvailabilityChange?:(available:boolean)=>void}>=({productId,images,onAvailabilityChange})=>{
  const [expanded,setExpanded]=useState(false);
  const [rows,setRows]=useState<Variant[]>([]);
  const [draft,setDraft]=useState<Record<number,string>>({});
@@ -55,6 +55,9 @@ export const StoreVariantsAdmin:React.FC<{productId:number; images:string[]}>=({
      });
      if(error)throw error;
      await load();
+     const {data:productStatus}=await supabase.from('produtos_loja')
+       .select('em_estoque').eq('id',productId).single();
+     if(productStatus)onAvailabilityChange?.(Boolean(productStatus.em_estoque));
      setReason(x=>({...x,[v.id]:''}));
      setNotice('Estoque salvo com registro de auditoria. A coleção permanece oculta.');
    }catch(e){setNotice(e instanceof Error?e.message:'O estoque não foi alterado.');}
