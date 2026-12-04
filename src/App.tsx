@@ -23,6 +23,7 @@ import { MaestroPanel } from './components/MaestroIA/MaestroPanel';
 import { SheetViewerModal } from './components/SheetMusic/SheetViewerModal';
 import { LocalSheetLibrary } from './components/SheetMusic/LocalSheetLibrary';
 import { CheckoutModal } from './components/Store/CheckoutModal';
+import { DigitalLibraryShowcase } from './components/Library/DigitalLibraryShowcase';
 import { isStoreProductUnavailable, withComingSoonShirt } from './services/storeComingSoon';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthModal } from './components/Auth/AuthModal';
@@ -2250,6 +2251,8 @@ const LojaPage: React.FC = () => {
 
   return (
     <div className="animate-in fade-in duration-500 space-y-8 pb-16">
+      {SUPABASE_PROJECT_ID === 'vscuqfoyrycfzthexvjy' && <DigitalLibraryShowcase />}
+
       {/* Store Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div className="space-y-2">
