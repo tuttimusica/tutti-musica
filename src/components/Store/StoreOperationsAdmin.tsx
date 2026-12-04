@@ -22,6 +22,8 @@ export const StoreOperationsAdmin:React.FC=()=>{
  const [loading,setLoading]=useState(true);
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
+ const [carrierResult,setCarrierResult]=useState('');
+ const [trackingBusy,setTrackingBusy]=useState(false);
  const [stockDraft,setStockDraft]=useState<Record<number,string>>({});
  const [reason,setReason]=useState<Record<number,string>>({});
  const [shipping,setShipping]=useState({carrier:'',service:'',tracking:'',reference:'',state:'pendente',notes:''});
@@ -60,7 +62,17 @@ export const StoreOperationsAdmin:React.FC=()=>{
  };
  const prepare=async(orderId:string,newStatus:'em_preparacao'|'em_producao')=>
    run(()=>supabase.rpc('loja_alterar_preparacao_admin',{p_pedido_id:orderId,p_novo_status:newStatus}),`Pedido atualizado: ${status(newStatus)}.`);
- const saveShipping=async()=>{
+ const queryCarrier=async()=>{
+   if(!current||!currentShipment?.etiqueta_ref){setMessage('Cadastre a referência de etiqueta válida do Melhor Envio primeiro.');return;}
+   setTrackingBusy(true);setCarrierResult('');setMessage('');
+   try{
+     const {data,error}=await supabase.functions.invoke('store-shipping-tracking',{body:{orderId:current.id}});
+     if(error||data?.error)throw Error(data?.error||error?.message||'Falha de rastreamento.');
+     setCarrierResult(JSON.stringify(data.tracking,null,2));
+   }catch(e){setMessage(e instanceof Error?e.message:'Não foi possível consultar rastreio.');}
+   finally{setTrackingBusy(false);}
+ };
+  const saveShipping=async()=>{
    if(!current)return;
    if(!shipping.carrier.trim()||!shipping.service.trim()){setMessage('Informe transportadora e modalidade.');return;}
    if(['postado','em_transito','entregue'].includes(shipping.state)&&!shipping.tracking.trim()){
@@ -138,6 +150,14 @@ export const StoreOperationsAdmin:React.FC=()=>{
           <label className="text-xs">Observação interna<input value={shipping.notes} onChange={e=>setShipping(x=>({...x,notes:e.target.value}))} className="mt-1 block w-full p-2 bg-[#1b2231] rounded-lg border border-white/20 text-white"/></label>
         </div>
         <button disabled={busy||!['pago','em_preparacao','em_producao','enviado','entregue'].includes(current.status)} onClick={()=>void saveShipping()} className="bg-cyan-500 text-black rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-50">Salvar dados do envio</button>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
+          <button type="button" disabled={trackingBusy||!currentShipment?.etiqueta_ref}
+            onClick={()=>void queryCarrier()} className="px-3 py-2 border border-white/20 rounded-lg text-xs disabled:opacity-40">
+            {trackingBusy?'Consultando Melhor Envio...':'Consultar rastreamento (somente leitura)'}
+          </button>
+          <p className="text-xs text-slate-400">Exige referência de etiqueta já existente no Melhor Envio Sandbox.</p>
+        </div>
+        {carrierResult&&<pre className="rounded-xl p-3 border border-white/10 bg-[#090d14] text-xs whitespace-pre-wrap break-all max-h-44 overflow-auto" aria-label="Resposta de rastreamento da transportadora">{carrierResult}</pre>}
         <p className="text-xs text-slate-400 flex gap-1"><ShieldCheck size={13}/> Apenas pedidos pagos podem ser preparados e enviados.</p>
        </div>
       </div>}
