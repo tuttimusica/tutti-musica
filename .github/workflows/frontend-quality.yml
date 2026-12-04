@@ -2,7 +2,9 @@ name: Tutti frontend and API checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/tutti-store-sandbox-20261203]
+  push:
+    branches: [feature/tutti-store-operations-20261204]
   workflow_dispatch:
 
 permissions:
