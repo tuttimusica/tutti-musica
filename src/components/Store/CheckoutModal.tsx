@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, CheckCircle2, CreditCard, ShieldCheck, Tag, ArrowRight, Loader2, AlertCircle, MapPin } from 'lucide-react';
 import { Product } from '../../data/musicData';
+import { isStoreProductUnavailable } from '../../services/storeComingSoon';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { OfficialContacts } from '../Common/OfficialContacts';
@@ -64,6 +65,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const handleFinishOrder = async () => {
     setErrorMessage(null);
+    // A vitrine "Em Breve" e outros itens sem estoque nunca podem
+    // iniciar sessão Stripe nem gerar pedido pendente.
+    if (cart.some(item => isStoreProductUnavailable(item.product))) {
+      setErrorMessage('Item Indisponível');
+      return;
+    }
     if (!formData.name.trim() || !formData.email.trim()) {
       setErrorMessage('Informe seu nome completo e e-mail para prosseguir.');
       return;
@@ -163,6 +170,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         <div className="flex-1 p-6 overflow-y-auto space-y-5">
           {step === 'review' ? (
             <>
+              {cart.some(item => isStoreProductUnavailable(item.product)) && (
+                <div role="alert" className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+                  Item Indisponível — remova os produtos sem estoque antes de prosseguir.
+                </div>
+              )}
               {errorMessage && (
                 <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
                   <AlertCircle size={16} className="shrink-0" />
@@ -316,7 +328,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <button
               type="button"
               onClick={handleFinishOrder}
-              disabled={cart.length === 0 || isSubmitting}
+              disabled={cart.length === 0 || isSubmitting || cart.some(item => isStoreProductUnavailable(item.product))}
               className="w-full py-4 rounded-2xl font-syne font-bold text-base bg-gradient-to-r from-emerald-400 via-cyan-400 to-violet-500 text-black hover:opacity-95 transition-opacity flex items-center justify-center gap-2 shadow-xl shadow-cyan-500/20 disabled:opacity-60"
             >
               {isSubmitting ? (
