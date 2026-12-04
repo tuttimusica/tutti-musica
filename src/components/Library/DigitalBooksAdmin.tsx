@@ -23,7 +23,7 @@ export const DigitalBooksAdmin:React.FC=()=>{
    try{
      const {error}=await supabase.from('livros_digitais').insert({
        titulo:title.trim(),autor:author.trim()||'Tutti Escola de Música',descricao:description.trim(),
-       instrumento:instrument,nivel,preco:amount,capa_url:cover.trim()||null,status:'rascunho'
+       instrumento:instrument,nivel:level,preco:amount,capa_url:cover.trim()||null,status:'rascunho'
      });
      if(error)throw error;
      setTitle('');setDescription('');setPrice('0');setCover('');
