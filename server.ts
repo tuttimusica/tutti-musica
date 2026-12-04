@@ -349,132 +349,18 @@ async function startServer() {
   });
 
   // ============================================================================
-  // LOJA TUTTI: CHECKOUT STRIPE COM VALIDAÇÃO DE PREÇOS NO BACKEND
+  // LOJA TUTTI: VENDAS FÍSICAS FECHADAS ATÉ AUTORIZAÇÃO DE LANÇAMENTO
   // ============================================================================
-  app.post('/api/stripe/create-store-checkout-session', async (req, res) => {
-    try {
-      const user = await getOptionalAuthUser(req);
-      const { items, couponCode, customerEmail, customerName, shippingAddress, return_url } = req.body || {};
-
-      if (!Array.isArray(items) || items.length === 0) {
-        return res.status(400).json({ error: 'Carrinho vazio.' });
-      }
-
-      const productIds = items.map((i: any) => Number(i.id)).filter((id: number) => !isNaN(id));
-      const { data: dbProducts, error: prodErr } = await supabaseAdmin
-        .from('produtos_loja')
-        .select('id, nome, preco, em_estoque, publicado, imagem_principal, imagem_url')
-        .in('id', productIds);
-
-      if (prodErr || !dbProducts || dbProducts.length === 0) {
-        return res.status(404).json({ error: 'Produtos não encontrados no catálogo.' });
-      }
-
-      const verifiedItems: any[] = [];
-      let subtotal = 0;
-
-      for (const reqItem of items) {
-        const qty = Math.max(1, Math.min(20, Number(reqItem.quantity) || 1));
-        const prod = dbProducts.find((p: any) => Number(p.id) === Number(reqItem.id));
-        if (!prod || prod.publicado === false || prod.em_estoque === false) {
-          return res.status(400).json({ error: `Produto indisponível ou fora de estoque (ID ${reqItem.id}).` });
-        }
-        const unitPrice = Number(prod.preco);
-        subtotal += unitPrice * qty;
-        verifiedItems.push({
-          id: prod.id,
-          name: prod.nome,
-          price: unitPrice,
-          quantity: qty,
-          image: prod.imagem_principal || prod.imagem_url || null,
-        });
-      }
-
-      let discountPercent = 0;
-      if (couponCode) {
-        const cleanCode = String(couponCode).trim().toUpperCase();
-        const { data: coupon } = await supabaseAdmin
-          .from('cupons_desconto')
-          .select('codigo, percentual_desconto, ativo, valido_ate')
-          .eq('codigo', cleanCode)
-          .eq('ativo', true)
-          .maybeSingle();
-
-        if (coupon && (!coupon.valido_ate || new Date(coupon.valido_ate) > new Date())) {
-          discountPercent = Number(coupon.percentual_desconto) || 0;
-        }
-      }
-
-      const discountValue = Number(((subtotal * discountPercent) / 100).toFixed(2));
-      const total = Math.max(0.5, Number((subtotal - discountValue).toFixed(2)));
-      const orderId = `TT-${Date.now().toString().slice(-6)}`;
-
-      const targetEmail = user?.email || customerEmail;
-      if (!targetEmail) {
-        return res.status(400).json({ error: 'E-mail de contato obrigatório para registro do pedido.' });
-      }
-
-      // Registrar pedido inicialmente como pendente de pagamento
-      await supabaseAdmin.from('orders').insert({
-        id: orderId,
-        user_id: user?.id || 'guest',
-        user_email: targetEmail,
-        items: verifiedItems,
-        subtotal,
-        discount: discountValue,
-        total,
-        coupon: discountPercent > 0 ? String(couponCode).trim().toUpperCase() : null,
-        payment_method: stripe ? 'stripe' : 'pending_manual',
-        status: 'pending_payment',
-        shipping_address: shippingAddress || '',
-      });
-
-      if (!stripe) {
-        return res.status(503).json({
-          orderId,
-          status: 'pending_payment',
-          configured: false,
-          error: 'STRIPE_SECRET_KEY não configurada no servidor. Pedido registrado como pendente de pagamento para atendimento da secretaria.',
-        });
-      }
-
-      const origin = return_url || req.headers.origin || 'https://tutti-musica-2sbahjsww-tutti8.vercel.app';
-      const factor = subtotal > 0 ? total / subtotal : 1;
-
-      const sessionParams: any = {
-        mode: 'payment',
-        customer_email: targetEmail,
-        line_items: verifiedItems.map((item) => ({
-          price_data: {
-            currency: 'brl',
-            product_data: {
-              name: item.name,
-            },
-            unit_amount: Math.max(50, Math.round(item.price * factor * 100)),
-          },
-          quantity: item.quantity,
-        })),
-        success_url: `${origin}/loja?pedido=${orderId}&status=paid&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/loja?pedido=${orderId}&status=cancelled`,
-        client_reference_id: user?.id || orderId,
-        metadata: {
-          tipo: 'loja',
-          order_id: orderId,
-          user_id: user?.id || 'guest',
-          customer_name: customerName || '',
-        },
-      };
-
-      const checkoutSession = await stripe.checkout.sessions.create(sessionParams);
-      await supabaseAdmin
-        .from('orders')
-        .update({ stripe_session_id: checkoutSession.id })
-        .eq('id', orderId);
-
-      return res.json({ url: checkoutSession.url, sessionId: checkoutSession.id, orderId });
-    } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Erro ao processar checkout da Loja Tutti.' });
-    }
+  // O checkout físico legado não reservava estoque por variante, permitia fallback
+  // manual e não tinha conciliação segura de pagamento. Ele permanece encerrado,
+  // independentemente de chaves Stripe existentes para assinaturas da escola.
+  app.post('/api/stripe/create-store-checkout-session', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(503).json({
+      error: 'store_sales_closed',
+      message: 'Item Indisponível',
+      salesEnabled: false,
+    });
   });
 
   // 1. ENDPOINT: Criar Sessão do Stripe Checkout
@@ -655,17 +541,16 @@ async function startServer() {
                 { onConflict: 'user_id,partitura_id' }
               );
             }
+            // A compra de uma partitura não pode criar uma assinatura.
             break;
           }
 
           if (tipo === 'loja') {
-            const orderId = session.metadata?.order_id;
-            if (orderId) {
-              await supabaseAdmin
-                .from('orders')
-                .update({ status: 'paid', stripe_session_id: session.id })
-                .eq('id', orderId);
-            }
+            // Eventos antigos da loja NÃO são assinaturas.
+            // Não liberar pedidos físicos sem conferir o pagamento, a sessão
+            // e a reserva transacional num webhook de loja específico.
+            // O checkout físico permanece bloqueado nesta versão.
+            console.warn('Evento da Loja Tutti ignorado: vendas físicas desativadas.', event.id);
             break;
           }
 

@@ -17,7 +17,7 @@ test('unavailable products do not enter cart or paid checkout',()=>{
  assert.match(app,/if \(isStoreProductUnavailable\(product\)\)/);
  assert.match(app,/showToast\('Item Indisponível'\)/);
  assert.match(checkout,/cart\.some\(item => isStoreProductUnavailable\(item\.product\)\)/);
- const guard=checkout.indexOf("if (cart.some(item => isStoreProductUnavailable(item.product)))");
+ const guard=checkout.indexOf("if (!TUTTI_STORE_PHYSICAL_SALES_ENABLED || cart.some(item => isStoreProductUnavailable(item.product)))");
  const stripe=checkout.indexOf("fetch('/api/stripe/create-store-checkout-session'");
  assert.ok(guard>0&&stripe>guard);
 });

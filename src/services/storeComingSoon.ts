@@ -3,6 +3,10 @@ import type { Product } from '../data/musicData';
 // Vitrine provisória da coleção oficial. Não lê rascunhos do Supabase sem autorização
 // nem altera produtos, estoque, permissões ou pagamentos na base comercial.
 // As quatro fotografias já estão armazenadas em um bucket público da própria Tutti.
+// Abertura comercial exige backend completo e aprovação explícita.
+// Nunca habilitar apenas alterando o estoque ou a publicação do catálogo.
+export const TUTTI_STORE_PHYSICAL_SALES_ENABLED = false;
+
 export const TUTTI_SHIRT_COMING_SOON_ID = 6;
 
 export const TUTTI_SHIRT_TEASER: Product = {
@@ -30,7 +34,8 @@ export const TUTTI_SHIRT_TEASER: Product = {
 export function isStoreProductUnavailable(product: Product): boolean {
   // O bloqueio da coleção oficial permanece mesmo que algum indicador visual
   // de estoque seja alterado antes do lançamento comercial.
-  return product.id === TUTTI_SHIRT_COMING_SOON_ID ||
+  return !TUTTI_STORE_PHYSICAL_SALES_ENABLED ||
+    product.id === TUTTI_SHIRT_COMING_SOON_ID ||
     product.comingSoon === true ||
     !product.inStock;
 }
