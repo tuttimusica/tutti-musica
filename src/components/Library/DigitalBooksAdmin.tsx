@@ -51,6 +51,35 @@ export const DigitalBooksAdmin:React.FC=()=>{
   }catch(e){setNotice(e instanceof Error?e.message:'Falha no envio do PDF.');}
   finally{setBusy(false);}
  };
+ const uploadCover=async(book:Book,file:File|null)=>{
+  if(!file)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){
+   setNotice('Envie uma capa JPEG, PNG ou WebP de até 5 MB.');return;
+  }
+  setBusy(true);setNotice('');
+  try{
+   const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+   const path=`capas/${book.id}/${crypto.randomUUID()}.${ext}`;
+   const {error:uploadError}=await supabase.storage.from('tutti-livros-capas').upload(path,file,{contentType:file.type,upsert:false});
+   if(uploadError)throw uploadError;
+   const {data}=supabase.storage.from('tutti-livros-capas').getPublicUrl(path);
+   const {error}=await supabase.from('livros_digitais').update({capa_url:data.publicUrl,atualizado_em:new Date().toISOString()}).eq('id',book.id);
+   if(error)throw error;
+   await load();setNotice('Capa pública atualizada. O PDF completo permanece privado.');
+  }catch(e){setNotice(e instanceof Error?e.message:'Falha no envio da capa.');}
+  finally{setBusy(false);}
+ };
+ const changePrice=async(book:Book)=>{
+  const input=window.prompt('Novo preço planejado (R$)',String(book.preco));
+  if(input===null)return;
+  const amount=Number(input.replace(',','.'));
+  if(!Number.isFinite(amount)||amount<0||amount>100000){setNotice('Preço inválido.');return;}
+  setBusy(true);setNotice('');
+  const {error}=await supabase.from('livros_digitais').update({preco:amount,atualizado_em:new Date().toISOString()}).eq('id',book.id);
+  if(error)setNotice(error.message);
+  else{await load();setNotice('Preço de planejamento atualizado. Vendas continuam bloqueadas.');}
+  setBusy(false);
+ };
  const togglePreview=async(book:Book)=>{
   const next=book.status==='em_breve'?'rascunho':'em_breve';
   setBusy(true);setNotice('');
@@ -86,8 +115,13 @@ export const DigitalBooksAdmin:React.FC=()=>{
      <div className="flex gap-2 flex-wrap items-center">
       <button type="button" disabled={busy} onClick={()=>void togglePreview(b)} className="border border-cyan-500/40 rounded-lg px-3 py-2 text-xs">{b.status==='em_breve'?'Ocultar da vitrine':'Exibir Em Breve'}</button>
       <button type="button" onClick={()=>setSelected(selected===b.id?null:b.id)} className="border border-white/20 rounded-lg px-3 py-2 text-xs"><FileText size={13} className="inline mr-1"/> PDF privado</button>
+      <button type="button" disabled={busy} onClick={()=>void changePrice(b)} className="border border-white/20 rounded-lg px-3 py-2 text-xs">Alterar preço</button>
      </div>
-     {selected===b.id&&<div className="border-t border-white/10 pt-3 space-y-2"><label className="block text-xs text-slate-300">Enviar nova versão do livro (máximo 50 MB)<input disabled={busy} type="file" accept="application/pdf,.pdf" onChange={e=>{void uploadPdf(b,e.target.files?.[0]||null);e.target.value='';}} className="block mt-2 text-xs w-full"/></label><p className="text-xs text-slate-400">O arquivo é privado. Versão enviada nesta sessão: {fileVersions[b.id]||'—'}.</p></div>}
+     {selected===b.id&&<div className="border-t border-white/10 pt-3 space-y-3">
+      <label className="block text-xs text-slate-300">Enviar capa pública (JPEG, PNG, WebP; até 5 MB)
+        <input disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{void uploadCover(b,e.target.files?.[0]||null);e.target.value='';}} className="block mt-2 text-xs w-full"/>
+      </label>
+      <label className="block text-xs text-slate-300">Enviar nova versão do livro (máximo 50 MB)<input disabled={busy} type="file" accept="application/pdf,.pdf" onChange={e=>{void uploadPdf(b,e.target.files?.[0]||null);e.target.value='';}} className="block mt-2 text-xs w-full"/></label><p className="text-xs text-slate-400">O arquivo é privado. Versão enviada nesta sessão: {fileVersions[b.id]||'—'}.</p></div>}
    </div>)}
   </div>
   {notice&&<p role="status" className="border border-cyan-500/20 bg-cyan-500/10 text-cyan-100 rounded-lg p-3 text-xs">{notice}</p>}
