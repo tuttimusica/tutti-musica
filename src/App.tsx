@@ -2251,7 +2251,7 @@ const LojaPage: React.FC = () => {
 
   return (
     <div className="animate-in fade-in duration-500 space-y-8 pb-16">
-      {SUPABASE_PROJECT_ID === 'vscuqfoyrycfzthexvjy' && <DigitalLibraryShowcase />}
+      {['viwxalwpvuvgcyxsdjbi','vscuqfoyrycfzthexvjy'].includes(SUPABASE_PROJECT_ID) && <DigitalLibraryShowcase />}
 
       {/* Store Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
