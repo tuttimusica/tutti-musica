@@ -22,6 +22,10 @@ export const StorefrontSandbox:React.FC=()=>{
  const [quotes,setQuotes]=useState<Quote[]>([]);
  const [selectedService,setSelectedService]=useState<string>('');
  const [quoteNote,setQuoteNote]=useState<string>('');
+ const [checkingOrder,setCheckingOrder]=useState(false);
+ const [orderPreview,setOrderPreview]=useState<{total_without_shipping:number;stock_available:number;can_fulfill:boolean;mode:string;promotion_percent:number}|null>(null);
+ const [orderMessage,setOrderMessage]=useState('');
+
  useEffect(()=>{let active=true; (async()=>{
    const [p,v]=await Promise.all([
      supabase.from('produtos_loja').select('id,nome,descricao,preco,categoria,imagem_principal,imagens,em_estoque,publicado').eq('publicado',true).order('id',{ascending:false}),
@@ -42,7 +46,20 @@ export const StorefrontSandbox:React.FC=()=>{
  const colors=[...new Set(available.map(v=>v.cor))];
  const sizes=['P','M','G','GG','G1'];
  const image=product?.imagem_principal||product?.imagens?.[0]||'';
- const quoteShipping=async()=>{
+ const reviewOrder=async()=>{
+   setOrderMessage('');setOrderPreview(null);
+   if(!current){setOrderMessage('Selecione uma cor e tamanho disponíveis.');return;}
+   setCheckingOrder(true);
+   try{
+     const {data:{session}}=await supabase.auth.getSession();
+     if(!session?.access_token){setOrderMessage('Para validar o pedido no banco de testes, é necessário entrar com uma conta de teste.');return;}
+     const {data,error}=await supabase.rpc('loja_checkout_preflight',{p_variante_id:current.id,p_quantidade:quantity});
+     if(error)throw error;
+     if(data&&typeof data==='object')setOrderPreview(data as {total_without_shipping:number;stock_available:number;can_fulfill:boolean;mode:string;promotion_percent:number});
+   }catch(e){setOrderMessage(e instanceof Error?e.message:'Não foi possível validar a disponibilidade.');}
+   finally{setCheckingOrder(false);}
+ };
+  const quoteShipping=async()=>{
    setError('');setQuotes([]);setSelectedService('');setQuoteNote('');
    const clean=cep.replace(/\D/g,'');
    if(!current||clean.length!==8){setError('Selecione cor, tamanho e CEP válido.');return;}
@@ -108,6 +125,18 @@ export const StorefrontSandbox:React.FC=()=>{
           </div>
           {error&&<div role="alert" className="text-rose-300 text-sm bg-rose-500/10 rounded-lg p-3">{error}</div>}
           <StoreAddressSandbox onPostalCode={(postal)=>setCep(postal)} />
+          <button onClick={reviewOrder} disabled={!current||checkingOrder} className="w-full border border-cyan-500/50 bg-cyan-500/10 text-cyan-200 p-4 rounded-xl font-bold disabled:opacity-50">
+            {checkingOrder?'Verificando...':'Conferir preço e estoque no servidor (sem pagar)'}
+          </button>
+          {orderPreview&&<div className="rounded-xl border border-white/10 p-4 text-sm space-y-1">
+            <p className="font-bold">Resultado do backend de testes</p>
+            <p>Estoque disponível: {orderPreview.stock_available}</p>
+            <p>Atendimento: {orderPreview.can_fulfill?orderPreview.mode:'indisponível'}</p>
+            <p>Promoção ativa: {orderPreview.promotion_percent}%</p>
+            <p>Total validado sem frete: {money(orderPreview.total_without_shipping)}</p>
+            <p className="text-xs text-amber-300">Nenhum pedido, reserva ou pagamento foi realizado.</p>
+          </div>}
+          {orderMessage&&<p role="status" className="text-xs text-amber-200">{orderMessage}</p>}
           <button disabled className="w-full bg-slate-700 text-slate-300 p-4 rounded-xl font-bold cursor-not-allowed flex justify-center items-center gap-2"><ShieldCheck size={18}/> Checkout real bloqueado durante os testes</button>
           <p className="text-xs text-slate-400">Pagamento por cartão/Pix, endereçamento completo, estoque e etiqueta de envio serão conectados após aprovação dos testes e regularização necessária.</p>
         </div>
