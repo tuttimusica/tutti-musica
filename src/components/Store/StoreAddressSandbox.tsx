@@ -8,7 +8,7 @@ const specs:[keyof Address,string,boolean][]=[
  ['logradouro','Rua ou avenida',true],['numero','Número',true],['complemento','Complemento',false],
  ['bairro','Bairro',true],['cidade','Cidade',true],['uf','UF (ex.: RJ)',true]
 ];
-export const StoreAddressSandbox:React.FC<{onPostalCode:(cep:string)=>void;onSavedAddress?:(id:string,cep:string)=>void}>=({onPostalCode,onSavedAddress})=>{
+export const StoreAddressSandbox:React.FC<{onPostalCode:(cep:string)=>void;onSavedAddress?:(id:string,cep:string)=>void;onDirty?:()=>void}>=({onPostalCode,onSavedAddress,onDirty})=>{
  const [value,setValue]=useState<Address>(empty);
  const [message,setMessage]=useState('');
  const [saving,setSaving]=useState(false);
@@ -65,7 +65,7 @@ export const StoreAddressSandbox:React.FC<{onPostalCode:(cep:string)=>void;onSav
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{specs.map(([field,label,required])=><label key={field} className="text-xs text-slate-300">
     {label}{required?' *':''}
     <input value={value[field]} maxLength={field==='uf'?2:field==='cep'?9:180}
-       onChange={e=>setValue(v=>({...v,[field]:e.target.value}))}
+       onChange={e=>{onDirty?.();setValue(v=>({...v,[field]:e.target.value}));}}
        className="mt-1 w-full bg-[#0b0d14] border border-white/20 rounded-lg text-white px-3 py-2"
        placeholder={field==='cep'?'26115-490':field==='uf'?'RJ':undefined}/>
   </label>)}</div>
