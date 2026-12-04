@@ -1,3 +1,4 @@
+import { StoreVariantsAdmin } from '../Store/StoreVariantsAdmin';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   LayoutDashboard, Globe, Music, Star, Users, UserCheck, 
@@ -34,6 +35,10 @@ export interface StoreDbProduct {
   descricao: string;
   preco: number;
   preco_original?: number | null;
+  peso_gramas?: number | null;
+  comprimento_cm?: number | null;
+  largura_cm?: number | null;
+  altura_cm?: number | null;
   categoria: 'Acessórios' | 'Instrumentos' | 'Vestuário' | 'Livros' | string;
   badge?: string | null;
   em_estoque: boolean;
@@ -255,6 +260,10 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
   const [prodDescricao, setProdDescricao] = useState('');
   const [prodPreco, setProdPreco] = useState('');
   const [prodPrecoOriginal, setProdPrecoOriginal] = useState('');
+  const [prodPeso, setProdPeso] = useState('');
+  const [prodComprimento, setProdComprimento] = useState('');
+  const [prodLargura, setProdLargura] = useState('');
+  const [prodAltura, setProdAltura] = useState('');
   const [prodCategoria, setProdCategoria] = useState<'Instrumentos' | 'Acessórios' | 'Livros' | 'Vestuário' | 'Camisa'>('Camisa');
   const [prodBadge, setProdBadge] = useState('');
   const [prodInStock, setProdInStock] = useState(true);
@@ -1330,7 +1339,8 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
     setProdDescricao('');
     setProdPreco('');
     setProdPrecoOriginal('');
-    setProdCategoria('Acessórios');
+    setProdPeso('');setProdComprimento('');setProdLargura('');setProdAltura('');
+    setProdCategoria('Camisa');
     setProdBadge('');
     setProdInStock(true);
     setProdPublished(true);
@@ -1347,6 +1357,10 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
     setProdDescricao(prod.descricao || '');
     setProdPreco(String(prod.preco ?? ''));
     setProdPrecoOriginal(prod.preco_original ? String(prod.preco_original) : '');
+    setProdPeso(prod.peso_gramas ? String(prod.peso_gramas) : '');
+    setProdComprimento(prod.comprimento_cm ? String(prod.comprimento_cm) : '');
+    setProdLargura(prod.largura_cm ? String(prod.largura_cm) : '');
+    setProdAltura(prod.altura_cm ? String(prod.altura_cm) : '');
     setProdCategoria((prod.categoria as any) || 'Acessórios');
     setProdBadge(prod.badge || '');
     setProdInStock(prod.em_estoque);
@@ -1452,6 +1466,10 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
         descricao: prodDescricao.trim(),
         preco: price,
         preco_original: origPrice && origPrice > 0 ? origPrice : null,
+        peso_gramas: Number(prodPeso) > 0 ? Math.round(Number(prodPeso)) : null,
+        comprimento_cm: Number(prodComprimento) > 0 ? Number(prodComprimento) : null,
+        largura_cm: Number(prodLargura) > 0 ? Number(prodLargura) : null,
+        altura_cm: Number(prodAltura) > 0 ? Number(prodAltura) : null,
         categoria: prodCategoria,
         badge: prodBadge.trim() || null,
         em_estoque: prodInStock,
@@ -3818,7 +3836,17 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
                 />
               </div>
 
-              {/* Upload Múltiplo de Fotos do Computador */}
+              <div className="rounded-xl border border-white/10 bg-[#0b0d14] p-4 space-y-2">
+                <p className="font-bold text-white">Medidas da embalagem pronta para envio</p>
+                <p className="text-xs text-amber-300">Informe somente valores medidos. Sem medidas o frete permanece indisponível.</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {([['Peso (g)',prodPeso,setProdPeso],['Comprimento (cm)',prodComprimento,setProdComprimento],['Largura (cm)',prodLargura,setProdLargura],['Altura (cm)',prodAltura,setProdAltura]] as const).map(([label,value,update])=><label key={label} className="text-slate-300 text-xs">{label}
+                    <input type="number" min="0" step="0.1" value={value} onChange={e=>update(e.target.value)} className="mt-1 w-full bg-[#131722] border border-white/20 rounded-lg p-2 text-white"/>
+                  </label>)}
+                </div>
+              </div>
+              {editingProduct?.categoria === 'Camisa' && <StoreVariantsAdmin productId={editingProduct.id} />}
+                            {/* Upload Múltiplo de Fotos do Computador */}
               <div className="p-4 rounded-2xl bg-[#0b0d14] border border-white/10 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
