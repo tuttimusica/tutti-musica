@@ -7,9 +7,9 @@ export type DigitalBook = {
 export type DigitalBookAccess={livro_id:string;situacao:string;criado_em:string};
 export type DigitalBookFile={livro_id:string;versao:number;storage_path:string;storage_bucket:string};
 
-const STAGING_PROJECT = 'vscuqfoyrycfzthexvjy';
+const ALLOWED_LIBRARY_PROJECTS = ['viwxalwpvuvgcyxsdjbi','vscuqfoyrycfzthexvjy'];
 export function isDigitalLibraryStaging():boolean {
- return new URL(import.meta.env.VITE_SUPABASE_URL).hostname.split('.')[0]===STAGING_PROJECT;
+ return ALLOWED_LIBRARY_PROJECTS.includes(new URL(import.meta.env.VITE_SUPABASE_URL).hostname.split('.')[0]);
 }
 export async function listPublicDigitalBooks():Promise<DigitalBook[]>{
  const {data,error}=await supabase.from('livros_digitais').select('id,titulo,autor,descricao,instrumento,nivel,preco,capa_url,status,ordem')
