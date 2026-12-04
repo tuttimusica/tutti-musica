@@ -19,7 +19,13 @@
 - Edge Function Supabase de testes `store-shipping-quote` (verify_jwt=true), código versionado neste repositório.
 - Verifica token de usuário, CEP/quantidade/variante e dimensões cadastradas no banco; só usa `https://sandbox.melhorenvio.com.br`.
 - Sem o segredo `TUTTI_MELHOR_ENVIO_SANDBOX_TOKEN` na Edge Function, retorna `shipping_provider_not_connected` e nenhum frete é mostrado. Nunca inventar valores.
-- Para testar: criar conta no Melhor Envio Sandbox, obter token no painel do fornecedor e cadastrá-lo **diretamente** nos segredos da Edge Function do Supabase de testes. Não colocar token no frontend, no GitHub ou no chat.
+- Para testar: abrir https://sandbox.melhorenvio.com.br, criar conta de **Sandbox** (diferente de produção) e entrar no painel **Integrações → Permissões de Acesso → Gerar Novo Token**. Nome sugerido: `Tutti Store Sandbox - Cotação`. Conceder somente as permissões de cotação necessárias (como `shipping-calculate`, conforme opções do painel). Se for obrigatório criar um aplicativo, seguir o fluxo OAuth do fornecedor. **Não compartilhar o token no chat ou no GitHub.**
+- Configurar o token somente no dashboard do Supabase de testes: projeto `vscuqfoyrycfzthexvjy` → Edge Functions → Secrets → `TUTTI_MELHOR_ENVIO_SANDBOX_TOKEN`. Caso a UI mude, localizar `Edge Function Secrets` em Project Settings.
+- O token de acesso/ OAuth pode expirar; ao receber `carrier_authorization_required`, renovar a autorização diretamente no fornecedor e atualizar o secret.
+- A aplicação não envia pedidos ao carrinho do Melhor Envio e não compra etiquetas; somente consulta o endpoint `POST /api/v2/me/shipment/calculate`.
+- Conferir que o provedor de teste disponibiliza somente serviços de Correios e Jadlog, quando habilitados, e configurar as agências/serviços no painel se retornarem zero opções.
+- Após configurar o secret, utilizar uma conta de usuário criada especificamente no Supabase de testes e cotar CEPs de várias regiões. Os prazos são da transportadora; adicionar **3–5 dias úteis** de preparação da Tutti ao apresentar a estimativa final.
+- Quando os testes passarem, a integração comercial exigirá validação de composição e dimensões, revisão fiscal e conexão em produção com credenciais **diferentes**.
 - O Sandbox da transportadora não fornece necessariamente valores reais.
 
 ## Roteiro de teste
