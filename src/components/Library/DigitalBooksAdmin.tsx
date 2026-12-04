@@ -90,7 +90,7 @@ export const DigitalBooksAdmin:React.FC=()=>{
   setBusy(false);
  };
  return <div className="space-y-5 text-white">
-  <div className="flex items-center gap-2"><BookOpen className="text-cyan-300" size={23}/><div><h2 className="text-xl font-bold">Biblioteca Digital — Gestão</h2><p className="text-xs text-slate-400">Etapa 1 · ambiente de testes · sem pagamentos</p></div></div>
+  <div className="flex items-center gap-2"><BookOpen className="text-cyan-300" size={23}/><div><h2 className="text-xl font-bold">Biblioteca Digital — Gestão</h2><p className="text-xs text-slate-400">Painel oficial de cadastro · vendas de PDFs ainda bloqueadas</p></div></div>
   <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-xs text-amber-200 flex gap-2"><ShieldCheck size={18} className="shrink-0"/> Livros pagos ficam privados. Apenas as capas em estado Em Breve podem aparecer publicamente. Este painel não libera vendas, pagamentos ou downloads de clientes.</div>
   <form onSubmit={create} className="bg-[#0b0d14] border border-white/10 p-4 rounded-2xl space-y-3">
     <h3 className="font-bold text-sm flex items-center gap-2"><Plus size={16}/> Novo livro (rascunho)</h3>
