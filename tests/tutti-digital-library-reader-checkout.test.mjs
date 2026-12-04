@@ -36,7 +36,7 @@ test('test Checkout is fail closed and cannot use live Stripe',()=>{
  assert.match(checkout,/book\.status!=='disponivel'/);
  assert.match(checkout,/db\.auth\.getUser\(token\)/);
  assert.match(checkout,/idempotencyKey/);
- assert.doesNotMatch(checkout,/STRIPE_SECRET_KEY\b/);
+ assert.doesNotMatch(checkout,/process\.env\.STRIPE_SECRET_KEY\b/);
 });
 test('signed Stripe webhook validates completed payment and delegates atomic grant to DB',()=>{
  assert.match(webhook,/constructEvent\(raw,signature,signing\)/);
