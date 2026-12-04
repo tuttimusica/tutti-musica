@@ -1744,7 +1744,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
             { id: 'marcacoes', label: 'Marcações de Aula', icon: Clock, badge: bookings.length },
             { id: 'assinaturas', label: 'Planos & Assinaturas', icon: CreditCard, badge: plansList.length },
             { id: 'loja', label: 'Gerenciar Loja', icon: ShoppingBag, badge: storeProducts.length },
-            ...(SUPABASE_PROJECT_ID === 'vscuqfoyrycfzthexvjy' ? [{ id: 'livros_digitais', label: 'Biblioteca Digital (Teste)', icon: BookOpen }] : []),
+            ...(['viwxalwpvuvgcyxsdjbi','vscuqfoyrycfzthexvjy'].includes(SUPABASE_PROJECT_ID) ? [{ id: 'livros_digitais', label: 'Biblioteca Digital', icon: BookOpen }] : []),
             { id: 'relatorios', label: 'Relatórios de Acesso', icon: BarChart3 },
             { id: 'configuracoes', label: 'Configurações', icon: Settings },
           ].map(tab => {
@@ -2747,7 +2747,7 @@ export const DeveloperPanel: React.FC<DeveloperPanelProps> = ({ onLogoutToAuth, 
             </div>
           )}
 
-          {SUPABASE_PROJECT_ID === 'vscuqfoyrycfzthexvjy' && activeTab === 'livros_digitais' && <DigitalBooksAdmin />}
+          {['viwxalwpvuvgcyxsdjbi','vscuqfoyrycfzthexvjy'].includes(SUPABASE_PROJECT_ID) && activeTab === 'livros_digitais' && <DigitalBooksAdmin />}
 
           {/* TAB 9B: GERENCIAR LOJA TUTTI (public.produtos_loja + Multi-Image Upload) */}
           {activeTab === 'loja' && (
