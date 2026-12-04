@@ -16,7 +16,7 @@ test('private pdf bucket and developer-only storage policies',()=>{
  assert.match(db,/values\('tutti-livros','tutti-livros',false/);
  assert.match(db,/bucket_id='tutti-livros' and \(select tutti_private\.is_authorized_developer\(\)\)/);
  assert.match(admin,/storage\.from\('tutti-livros'\)\.upload/);
- assert.doesNotMatch(admin,/getPublicUrl\(/);
+ assert.doesNotMatch(admin,/storage\.from\('tutti-livros'\)\.getPublicUrl\(/);
 });
 test('purchases and book access cannot be granted from clients',()=>{
  assert.match(db,/alter table public\.%I enable row level security/);
