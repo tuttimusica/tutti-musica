@@ -65,6 +65,7 @@ Deno.serve(async req=>{
  });
  if(reservationErr||!order?.id)return json({error:reservationErr?.message==='insufficient_physical_stock'?'out_of_stock':'reservation_failed'},409);
  const stripe=new Stripe(config.stripeKey);
+ let createdSessionId:string|null=null;
  try{
    // Line items represent the checked DB price and quoted delivery. The browser cannot set amounts.
    const productsCents=Math.round((Number(order.subtotal)-Number(order.discount))*100);
@@ -80,6 +81,7 @@ Deno.serve(async req=>{
      success_url:PREVIEW+'/loja?store_checkout=success',
      cancel_url:PREVIEW+'/loja?store_checkout=cancel',
    },{idempotencyKey:'tutti-sandbox-order-'+order.id});
+   createdSessionId=session.id;
    if(!session.url||session.livemode)throw Error('unsafe_stripe_session');
    const {error:attachErr}=await admin.from('loja_pedidos').update({stripe_checkout_session_id:session.id}).eq('id',order.id).eq('status','aguardando_pagamento');
    if(attachErr)throw Error('checkout_persistence_failed');
@@ -90,9 +92,11 @@ Deno.serve(async req=>{
    const stripeErr=e as {message?:string};
    try{
      const {data:attached}=await admin.from('loja_pedidos').select('stripe_checkout_session_id').eq('id',order.id).maybeSingle();
-     if(attached?.stripe_checkout_session_id)await stripe.checkout.sessions.expire(attached.stripe_checkout_session_id);
+     const toExpire=createdSessionId||attached?.stripe_checkout_session_id;
+     if(toExpire)await stripe.checkout.sessions.expire(toExpire);
      const releaseKey='create_failed_'+order.id;
-     await admin.rpc('loja_liberar_reserva_teste',{p_pedido_id:order.id,p_event_id:releaseKey});
+     const {error:releaseErr}=await admin.rpc('loja_liberar_reserva_teste',{p_pedido_id:order.id,p_event_id:releaseKey});
+     if(releaseErr)throw releaseErr;
    }catch{ /* Fail closed: operator needs to inspect unmatched reservation. */ }
    return json({error:'stripe_test_session_failed',detail:stripeErr.message==='checkout_persistence_failed'?'checkout_persistence_failed':undefined},503);
  }
