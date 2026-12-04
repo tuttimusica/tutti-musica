@@ -83,8 +83,11 @@ Deno.serve(async req=>{
    },{idempotencyKey:'tutti-sandbox-order-'+order.id});
    createdSessionId=session.id;
    if(!session.url||session.livemode)throw Error('unsafe_stripe_session');
-   const {error:attachErr}=await admin.from('loja_pedidos').update({stripe_checkout_session_id:session.id}).eq('id',order.id).eq('status','aguardando_pagamento');
-   if(attachErr)throw Error('checkout_persistence_failed');
+   const {data:attached,error:attachErr}=await admin.from('loja_pedidos')
+     .update({stripe_checkout_session_id:session.id})
+     .eq('id',order.id).eq('status','aguardando_pagamento')
+     .select('id').single();
+   if(attachErr||!attached?.id)throw Error('checkout_persistence_failed');
    return json({url:session.url,orderId:order.id,sandbox:true});
  }catch(e){
    // For failures after creating the Stripe session, expire it before releasing stock.
