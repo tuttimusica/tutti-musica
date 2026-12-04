@@ -4,6 +4,13 @@ import {BookOpen,LibraryBig,LockKeyhole,RefreshCw,ShieldCheck,BookMarked,Downloa
 import {listOwnedDigitalBooks,listPublicDigitalBooks,type DigitalBook} from '../../services/digitalLibraryService';
 import {DigitalBookReader} from './DigitalBookReader';
 
+const SAMPLE_LAYOUTS=[
+ {title:'Método de Saxofone',tag:'Saxofone',level:'Iniciante',color:'from-cyan-900 via-slate-800 to-slate-950'},
+ {title:'Harmonia para Teclado',tag:'Teclado',level:'Intermediário',color:'from-indigo-900 via-slate-800 to-slate-950'},
+ {title:'Fundamentos da Música',tag:'Teoria Musical',level:'Todos os níveis',color:'from-amber-900 via-slate-800 to-slate-950'}
+] as const;
+
+// Amostras apenas visuais: não representam títulos, produtos ou PDFs cadastrados.
 export const DigitalLibraryShowcase:React.FC=()=>{
  const {user}=useAuth();
  const [tab,setTab]=useState<'catalog'|'mine'>('catalog');
@@ -51,7 +58,23 @@ export const DigitalLibraryShowcase:React.FC=()=>{
      {tab==='mine'?<button type="button" onClick={()=>setReader(b)} className="w-full py-2.5 rounded-xl bg-cyan-400 text-black text-xs font-bold"><BookCheck size={15} className="inline mr-1"/> Ler / Baixar PDF</button>:
       <button type="button" onClick={()=>setNotice('Item Indisponível — lançamento em preparação.')} className="w-full py-2.5 rounded-xl border border-white/20 bg-white/5 text-amber-200 text-xs font-bold">Em Breve · Item Indisponível</button>}
     </div>
-   </article>)}</div>:<div className="rounded-xl bg-white/5 p-6 text-sm text-slate-300 space-y-2">
+   </article>)}</div>:tab==='catalog' && !query.trim()?<div className="space-y-3">
+    <p className="text-xs text-amber-200 border border-amber-500/20 rounded-lg p-3">Demonstração visual da futura coleção. Estes exemplos não são livros cadastrados, não possuem PDFs e não podem ser comprados.</p>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{SAMPLE_LAYOUTS.map(sample=><article key={sample.title} className="border border-white/10 rounded-2xl overflow-hidden bg-[#131722]">
+      <div className={`h-56 relative flex flex-col items-center justify-between text-center p-5 bg-gradient-to-br ${sample.color}`}>
+        <span className="text-white/70 text-[10px] font-black tracking-[0.25em]">TUTTI · CONCEITO</span>
+        <BookOpen size={46} className="text-white/80"/>
+        <h3 className="text-white font-syne font-black text-base">{sample.title}</h3>
+        <span className="absolute bottom-2 right-2 rounded-full border border-white/30 bg-black/50 px-2 py-1 text-[10px] text-white">Exemplo visual</span>
+      </div>
+      <div className="p-4 space-y-2">
+        <p className="text-white font-bold text-sm">{sample.title}</p>
+        <p className="text-xs text-slate-400">{sample.tag} · {sample.level}</p>
+        <p className="text-xs text-slate-400">Material em planejamento · Preço a definir</p>
+        <button type="button" onClick={()=>setNotice('Item Indisponível — exemplo de layout sem produto cadastrado.')} className="w-full py-2.5 rounded-xl border border-white/20 bg-white/5 text-amber-200 text-xs font-bold">Em Breve · Item Indisponível</button>
+      </div>
+    </article>)}</div>
+   </div>:<div className="rounded-xl bg-white/5 p-6 text-sm text-slate-300 space-y-2">
     <ShieldCheck className="text-cyan-300" size={25}/>
     <p className="font-semibold">{tab==='mine'?'Você ainda não possui livros liberados na sua conta.':'Os primeiros livros da Tutti aparecerão aqui quando suas capas estiverem prontas.'}</p>
     <p className="text-xs text-slate-400">{tab==='mine'?'Os downloads serão disponibilizados somente após uma compra confirmada ou concessão autorizada.':'Enquanto estão em preparação, os livros são exibidos como Em Breve, sem pagamentos.'}</p>
