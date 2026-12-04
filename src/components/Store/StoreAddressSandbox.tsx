@@ -8,7 +8,7 @@ const specs:[keyof Address,string,boolean][]=[
  ['logradouro','Rua ou avenida',true],['numero','Número',true],['complemento','Complemento',false],
  ['bairro','Bairro',true],['cidade','Cidade',true],['uf','UF (ex.: RJ)',true]
 ];
-export const StoreAddressSandbox:React.FC<{onPostalCode:(cep:string)=>void}>=({onPostalCode})=>{
+export const StoreAddressSandbox:React.FC<{onPostalCode:(cep:string)=>void;onSavedAddress?:(id:string,cep:string)=>void}>=({onPostalCode,onSavedAddress})=>{
  const [value,setValue]=useState<Address>(empty);
  const [message,setMessage]=useState('');
  const [saving,setSaving]=useState(false);
@@ -49,9 +49,11 @@ export const StoreAddressSandbox:React.FC<{onPostalCode:(cep:string)=>void}>=({o
   try{
     const {data:{user},error:authError}=await supabase.auth.getUser();
     if(authError||!user){setMessage('Entre com uma conta do Supabase de testes para salvar o endereço.');return}
-    const {error}=await supabase.from('loja_enderecos').insert({...value,cep,uf,telefone:phone,user_id:user.id});
-    if(error)throw error;
+    const {data:inserted,error}=await supabase.from('loja_enderecos')
+      .insert({...value,cep,uf,telefone:phone,user_id:user.id}).select('id').single();
+    if(error||!inserted?.id)throw error||Error('address_not_saved');
     onPostalCode(cep);
+    onSavedAddress?.(String(inserted.id),cep);
     setMessage('Endereço salvo no Supabase de testes. Ainda não existe pedido nem cobrança.');
   }catch(e){setMessage(e instanceof Error?e.message:'Não foi possível salvar o endereço.')}finally{setSaving(false)}
  };
