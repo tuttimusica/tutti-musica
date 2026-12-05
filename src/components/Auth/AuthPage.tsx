@@ -622,9 +622,7 @@ export const AuthPage: React.FC = () => {
                   Solicitação Docente em Análise
                 </span>
                 <p className="text-sm sm:text-base font-serif font-bold text-amber-200 leading-relaxed max-w-lg mx-auto">
-                  {pendingNeedsEmailConfirm
-                  ? 'Seu cadastro de professor foi criado. A solicitação para análise só será registrada após você confirmar o e-mail e acessar sua conta Tutti. Isso ainda não significa aprovação como professor.'
-                  : 'Seu cadastro foi recebido. Após a confirmação do e-mail, sua solicitação será registrada para análise da equipe Tutti. O painel do professor continuará bloqueado até a aprovação.'}
+                  Seu cadastro foi recebido e está em análise pela equipe Tutti. Você receberá a liberação do acesso assim que seu credenciamento for aprovado.
                 </p>
               </div>
             ) : (
@@ -1358,7 +1356,9 @@ export const AuthPage: React.FC = () => {
 
               {/* MANDATORY EXACT WORDING PRESCRIBED BY USER SPECIFICATION */}
               <div className="p-5 rounded-2xl bg-[#0b0d14] border border-amber-500/30 text-amber-200 font-serif font-bold text-sm sm:text-base leading-relaxed max-w-lg mx-auto">
-                Seu cadastro foi recebido e está em análise pela equipe Tutti. Você receberá a liberação do acesso assim que seu credenciamento for aprovado.
+                {pendingNeedsEmailConfirm
+                  ? 'Conta criada! Confirme seu e-mail e entre na sua conta para que a solicitação de professor seja registrada na fila de análise.'
+                  : 'Sua conta foi criada. Sua solicitação de professor será analisada. O acesso docente só será liberado após aprovação.'}
               </div>
 
               {pendingNeedsEmailConfirm && (
