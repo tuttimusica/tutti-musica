@@ -402,7 +402,9 @@ export const AuthPage: React.FC = () => {
       setPendingNeedsEmailConfirm(!res.data?.session);
       setCanResendConfirmation(!res.data?.session);
       setPendingTeacherNotice(true);
-      showToast('Cadastro recebido! Solicitação de credenciamento enviada para análise.');
+      showToast(res.data?.session
+        ? 'Conta criada. Verificando solicitação de credenciamento...'
+        : 'Conta criada! Confirme seu e-mail antes de enviar o credenciamento para análise.');
     } catch (err: any) {
       setErrorMsg(translateAuthError(err));
     } finally {
@@ -620,7 +622,9 @@ export const AuthPage: React.FC = () => {
                   Solicitação Docente em Análise
                 </span>
                 <p className="text-sm sm:text-base font-serif font-bold text-amber-200 leading-relaxed max-w-lg mx-auto">
-                  Seu cadastro foi recebido e está em análise pela equipe Tutti. Você receberá a liberação do acesso assim que seu credenciamento for aprovado.
+                  {pendingNeedsEmailConfirm
+                  ? 'Seu cadastro de professor foi criado. A solicitação para análise só será registrada após você confirmar o e-mail e acessar sua conta Tutti. Isso ainda não significa aprovação como professor.'
+                  : 'Seu cadastro foi recebido. Após a confirmação do e-mail, sua solicitação será registrada para análise da equipe Tutti. O painel do professor continuará bloqueado até a aprovação.'}
                 </p>
               </div>
             ) : (
@@ -1349,7 +1353,7 @@ export const AuthPage: React.FC = () => {
 
             <div className="space-y-3">
               <span className="px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider border border-amber-500/30 inline-block">
-                Solicitação Recebida • Aguardando Aprovação
+                {pendingNeedsEmailConfirm ? 'Conta Criada • Confirme seu E-mail' : 'Cadastro Recebido • Verificando Credenciamento'}
               </span>
 
               {/* MANDATORY EXACT WORDING PRESCRIBED BY USER SPECIFICATION */}
@@ -1359,17 +1363,17 @@ export const AuthPage: React.FC = () => {
 
               {pendingNeedsEmailConfirm && (
                 <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-200 text-xs max-w-lg mx-auto leading-relaxed">
-                  <strong>Confirme também seu e-mail:</strong> enviamos um link de validação para <strong>{email.trim()}</strong>. Após confirmar seu e-mail e receber a aprovação do administrador, o acesso ao Painel do Professor será liberado automaticamente.
+                  <strong>Próxima etapa obrigatória:</strong> confirme o e-mail <strong>{email.trim()}</strong> pelo link recebido e entre novamente na Tutti. Só então o pedido de credenciamento poderá aparecer no painel do desenvolvedor. Se não recebeu, use “Reenviar Confirmação” acima.
                 </div>
               )}
 
               <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed pt-1">
-                Sua conta foi registrada como Aluno com status de credenciamento <strong>pendente</strong> até a decisão do Desenvolvedor.
+                Seu perfil inicial possui permissões de aluno por segurança. Isso <strong>não altera sua intenção de cadastro como professor</strong>; o acesso docente só será concedido após confirmação e aprovação.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              {user && (
+              {user?.email_confirmed_at && (
                 <button
                   onClick={() => navigate('/aluno')}
                   className="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-lg transition flex items-center gap-2 cursor-pointer"
