@@ -207,7 +207,8 @@ export const AuthPage: React.FC = () => {
       return 'E-mail ou senha incorretos. Verifique os dados digitados ou crie uma conta.';
     }
     if (msg.includes('User already registered') || msg.includes('already registered')) {
-      return 'Este e-mail já está cadastrado. Faça login ou utilize a recuperação de senha.';
+      setCanResendConfirmation(true);
+      return 'Este e-mail já possui cadastro. Se ainda não confirmou o endereço, utilize "Reenviar Confirmação" abaixo. Se já confirmou, entre com sua senha ou recupere o acesso. Não crie uma segunda conta.';
     }
     if (msg.includes('Password should be at least 6 characters')) {
       return 'A senha precisa ter no mínimo 6 caracteres.';
@@ -236,8 +237,8 @@ export const AuthPage: React.FC = () => {
       const { error } = await resendConfirmationEmail(cleanEmail);
       if (error) throw error;
       setErrorMsg(null);
-      setSuccessMsg(`Novo link de confirmação enviado para ${cleanEmail}. Confira também sua caixa de spam.`);
-      showToast('E-mail de confirmação reenviado!');
+      setSuccessMsg(`Solicitação de reenvio aceita para ${cleanEmail}. A entrega ainda depende do servidor de e-mail. Confira a caixa de entrada e o spam; se não chegar, procure o suporte Tutti.`);
+      showToast('Solicitação de reenvio processada.');
     } catch (err: any) {
       setErrorMsg(err?.message || 'Não foi possível reenviar o e-mail de confirmação agora.');
     } finally {
