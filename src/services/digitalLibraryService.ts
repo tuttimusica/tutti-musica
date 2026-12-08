@@ -39,7 +39,8 @@ export async function getBookSignedUrl(bookId:string,download=false):Promise<str
   .select('storage_path,storage_bucket,versao').eq('livro_id',bookId).order('versao',{ascending:false}).limit(1);
  if(error||!files?.length)throw new Error('O arquivo PDF não está disponível.');
  const file=files[0] as DigitalBookFile;
- if(file.storage_bucket!=='tutti-livros'||!file.storage_path.startsWith(`livros/${bookId}/`))
+ const legacyV4 = bookId==='b3f2631c-6ac8-42f5-a014-4ae01a090442' && file.versao===4 && file.storage_path==='Tutti_Metodo_de_Saxofone_V4_Alto_Contraste.pdf';
+ if(file.storage_bucket!=='tutti-livros'||(!legacyV4 && !file.storage_path.startsWith(`livros/${bookId}/`)))
   throw new Error('Caminho privado inválido.');
  const {data:signed,error:signedError}=await supabase.storage.from('tutti-livros')
   .createSignedUrl(file.storage_path,60,download?{download:`tutti-livro-${bookId}.pdf`}:undefined);
