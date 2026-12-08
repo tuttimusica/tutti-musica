@@ -78,6 +78,8 @@ serve(async (req: Request) => {
         const session = event.data.object as Stripe.Checkout.Session;
         const userId = session.client_reference_id || session.metadata?.user_id;
         const tipo = session.metadata?.tipo || 'assinatura';
+          // Digital books are handled only by the dedicated signed webhook.
+          if (tipo === 'livro_digital') break;
         const customerId = session.customer as string;
         const subscriptionId = session.subscription as string | null;
 
