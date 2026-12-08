@@ -525,6 +525,8 @@ async function startServer() {
           const session = event.data.object as any;
           const userId = session.client_reference_id || session.metadata?.user_id;
           const tipo = session.metadata?.tipo || 'assinatura';
+          // Digital books are handled only by the dedicated signed webhook.
+          if (tipo === 'livro_digital') break;
 
           if (tipo === 'partitura') {
             const partituraId = Number(session.metadata?.partitura_id);
