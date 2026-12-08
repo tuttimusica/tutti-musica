@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/api/stripe/create-book-checkout",
+      "destination": "/api/stripe/create-sheet-checkout?book_action=checkout"
+    },
+    {
+      "source": "/api/stripe/books-webhook",
+      "destination": "/api/stripe/create-sheet-checkout?book_action=webhook"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/:path*"
     },
