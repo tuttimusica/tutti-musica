@@ -59,3 +59,22 @@ export async function saveBookPage(bookId:string,userId:string,page:number):Prom
  },{onConflict:'user_id,livro_id'});
  if(error)throw error;
 }
+
+ // This flag is only a UI affordance; the API independently enforces preview and test keys.
+export function bookTestCheckoutEnabled(bookId:string):boolean {
+ return import.meta.env.VITE_TUTTI_BOOK_TEST_CHECKOUT==='true' &&
+  import.meta.env.VITE_SUPABASE_URL==='https://vscuqfoyrycfzthexvjy.supabase.co' &&
+  bookId===import.meta.env.VITE_TUTTI_BOOK_TEST_BOOK_ID;
+}
+export async function startBookTestCheckout(bookId:string):Promise<void>{
+ if(!bookTestCheckoutEnabled(bookId))throw new Error('Compra indisponível neste ambiente.');
+ const {data:{session},error}=await supabase.auth.getSession();
+ if(error||!session?.access_token)throw new Error('Entre na sua conta para continuar.');
+ const response=await fetch('/api/stripe/create-book-checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({bookId})});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error==='already_owned'?'Este livro já está na sua biblioteca.':'Não foi possível iniciar o checkout de homologação.');
+ if(typeof result.url!=='string')throw new Error('Checkout indisponível.');
+ const target=new URL(result.url);
+ if(target.protocol!=='https:'||target.hostname!=='checkout.stripe.com')throw new Error('Endereço de pagamento inválido.');
+ window.location.assign(target.href);
+}
