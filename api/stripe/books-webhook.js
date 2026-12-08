@@ -2,6 +2,8 @@ import Stripe from 'stripe';
 import {createClient} from '@supabase/supabase-js';
 import {validateBookPayment} from '../../lib/stripe/digital-book-policy.js';
 
+import {sendBookTestReceipt} from '../../lib/stripe/digital-book-receipt.js';
+
 export const config={api:{bodyParser:false}};
 async function rawBody(req){
  const chunks=[];let size=0;
@@ -43,6 +45,16 @@ export default async function handler(req,res){
  if(pi.status!=='succeeded'||pi.currency!=='brl'||pi.amount_received!==2990||!charge||typeof charge==='string'||charge.refunded||charge.disputed||charge.amount_refunded>0)return res.status(400).json({error:'payment_reversed_or_invalid'});
  const {data,error}=await admin.rpc('livros_confirmar_pagamento',{p_event_id:event.id,p_pedido_id:order.id,p_stripe_session_id:session.id,p_total_centavos:2990,p_payment_intent:session.payment_intent});
  if(error)throw error;
- return res.status(200).json({received:true,processed:data?.processed===true});
+ // Receipt failure never rolls back an entitlement. Retry only via controlled reconciliation.
+ let receipt='disabled';
+ if(env.TUTTI_BOOK_TEST_EMAIL==='true'&&data?.processed===true&&order.status==='pendente'){
+ try{
+ const {data:buyer,error:buyerError}=await admin.auth.admin.getUserById(order.user_id);
+ if(buyerError)throw buyerError;
+ if(buyer.user?.email_confirmed_at)receipt=(await sendBookTestReceipt({orderId:order.id,email:buyer.user.email})).status;
+ else receipt='unverified_email';
+ }catch{receipt='failed';console.warn('Book test receipt failed',order.id);}
+ }
+ return res.status(200).json({received:true,processed:data?.processed===true,receipt});
  }catch{return res.status(503).json({error:'fulfillment_unavailable'});}
 }
