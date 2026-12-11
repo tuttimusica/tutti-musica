@@ -13,7 +13,7 @@ export function isDigitalLibraryStaging():boolean {
 }
 export async function listPublicDigitalBooks():Promise<DigitalBook[]>{
  const {data,error}=await supabase.from('livros_digitais').select('id,titulo,autor,descricao,instrumento,nivel,preco,capa_url,status,ordem')
-  .eq('status','em_breve').order('ordem').order('criado_em',{ascending:false});
+  .in('status',['em_breve','disponivel']).order('ordem').order('criado_em',{ascending:false});
  if(error)throw error;
  return (data||[]) as DigitalBook[];
 }
@@ -66,15 +66,27 @@ export function bookTestCheckoutEnabled(bookId:string):boolean {
   import.meta.env.VITE_SUPABASE_URL==='https://vscuqfoyrycfzthexvjy.supabase.co' &&
   bookId===import.meta.env.VITE_TUTTI_BOOK_TEST_BOOK_ID;
 }
-export async function startBookTestCheckout(bookId:string):Promise<void>{
- if(!bookTestCheckoutEnabled(bookId))throw new Error('Compra indisponível neste ambiente.');
+export function bookLiveCheckoutEnabled(book:DigitalBook):boolean {
+ return import.meta.env.VITE_TUTTI_BOOK_LIVE_CHECKOUT_ENABLED==='true' &&
+ import.meta.env.VITE_SUPABASE_URL==='https://viwxalwpvuvgcyxsdjbi.supabase.co' &&
+ book.id==='b3f2631c-6ac8-42f5-a014-4ae01a090442' && book.status==='disponivel' && Number(book.preco)===29.9;
+}
+export async function startBookCheckout(book:DigitalBook):Promise<void>{
+ const bookId=book.id;
+ if(!bookLiveCheckoutEnabled(book)&&!bookTestCheckoutEnabled(bookId))throw new Error('Compra indisponível neste ambiente.');
  const {data:{session},error}=await supabase.auth.getSession();
  if(error||!session?.access_token)throw new Error('Entre na sua conta para continuar.');
  const response=await fetch('/api/stripe/create-book-checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({bookId})});
  const result=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(result.error==='already_owned'?'Este livro já está na sua biblioteca.':'Não foi possível iniciar o checkout de homologação.');
+ if(!response.ok)throw new Error(result.error==='already_owned'?'Este livro já está na sua biblioteca.':result.error==='order_reconciliation_required'?'Existe um pedido pendente. Aguarde a conferência financeira ou contate o suporte antes de tentar pagar novamente.':'Não foi possível iniciar o checkout.');
  if(typeof result.url!=='string')throw new Error('Checkout indisponível.');
  const target=new URL(result.url);
  if(target.protocol!=='https:'||target.hostname!=='checkout.stripe.com')throw new Error('Endereço de pagamento inválido.');
  window.location.assign(target.href);
+}
+
+// Compatibility for existing test callers only.
+export async function startBookTestCheckout(bookId:string):Promise<void>{
+ if(!bookTestCheckoutEnabled(bookId))throw new Error('Homologação indisponível.');
+ return startBookCheckout({id:bookId} as DigitalBook);
 }
