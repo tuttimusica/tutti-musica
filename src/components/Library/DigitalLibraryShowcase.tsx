@@ -1,7 +1,7 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {useAuth} from '../../context/AuthContext';
 import {BookOpen,LibraryBig,LockKeyhole,RefreshCw,ShieldCheck,BookMarked,Download,Search,BookCheck} from 'lucide-react';
-import {listOwnedDigitalBooks,listPublicDigitalBooks,bookTestCheckoutEnabled,startBookTestCheckout,type DigitalBook} from '../../services/digitalLibraryService';
+import {listOwnedDigitalBooks,listPublicDigitalBooks,bookTestCheckoutEnabled,bookLiveCheckoutEnabled,startBookCheckout,type DigitalBook} from '../../services/digitalLibraryService';
 import {DigitalBookReader} from './DigitalBookReader';
 
 const SAMPLE_LAYOUTS=[
@@ -21,11 +21,11 @@ export const DigitalLibraryShowcase:React.FC=()=>{
  const [query,setQuery]=useState('');
  const [loading,setLoading]=useState(true);
  const [buying,setBuying]=useState(false);
- const purchase=async(bookId:string)=>{
+ const purchase=async(book:DigitalBook)=>{
   if(buying)return;
-  if(!user){setNotice('Entre na sua conta para testar a compra.');return;}
+  if(!user){setNotice('Entre na sua conta para continuar a compra.');return;}
   setBuying(true);setNotice('');
-  try{await startBookTestCheckout(bookId);}catch(e){setNotice(e instanceof Error?e.message:'Checkout indisponível.');}finally{setBuying(false);}
+  try{await startBookCheckout(book);}catch(e){setNotice(e instanceof Error?e.message:'Checkout indisponível.');}finally{setBuying(false);}
  };
  const load=useCallback(async()=>{
   setLoading(true);setNotice('');
@@ -58,12 +58,12 @@ export const DigitalLibraryShowcase:React.FC=()=>{
    visible.length>0?<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{visible.map(b=><article key={b.id} className="border border-white/10 rounded-xl overflow-hidden bg-[#131722]">
     <div className="relative h-52 flex justify-center items-center bg-[#080d15]">
      {b.capa_url?<img src={b.capa_url} alt={`Capa do livro ${b.titulo}`} className="w-full h-full object-contain"/>:<BookOpen size={45} className="text-slate-500"/>}
-     <span className={`absolute bottom-3 left-3 rounded-full px-3 py-1 font-bold text-xs border ${tab==='mine'?'text-cyan-200 bg-cyan-900/80 border-cyan-500/40':'text-amber-200 bg-black/85 border-amber-400/30'}`}>{tab==='mine'?'Na sua biblioteca':bookTestCheckoutEnabled(b.id)?'Homologação · sem cobrança real':'Em Breve'}</span>
+     <span className={`absolute bottom-3 left-3 rounded-full px-3 py-1 font-bold text-xs border ${tab==='mine'?'text-cyan-200 bg-cyan-900/80 border-cyan-500/40':'text-amber-200 bg-black/85 border-amber-400/30'}`}>{tab==='mine'?'Na sua biblioteca':bookLiveCheckoutEnabled(b)?'Disponível':bookTestCheckoutEnabled(b.id)?'Homologação · sem cobrança real':'Em Breve'}</span>
     </div>
     <div className="p-4 space-y-2"><h3 className="font-bold text-sm text-white">{b.titulo}</h3><p className="text-xs text-slate-400">{b.autor} · {b.instrumento} · {b.nivel}</p>
      <p className="text-xs text-slate-400 line-clamp-2">{b.descricao}</p>
      {tab==='mine'?<button type="button" onClick={()=>setReader(b)} className="w-full py-2.5 rounded-xl bg-cyan-400 text-black text-xs font-bold"><BookCheck size={15} className="inline mr-1"/> Ler / Baixar PDF</button>:
-      bookTestCheckoutEnabled(b.id)?<button type="button" disabled={buying} onClick={()=>void purchase(b.id)} className="w-full py-2.5 rounded-xl bg-cyan-400 text-black text-xs font-bold disabled:opacity-50">{buying?'Abrindo checkout...':'Testar compra · R$ 29,90'}</button>:
+      (bookLiveCheckoutEnabled(b)||bookTestCheckoutEnabled(b.id))?<button type="button" disabled={buying} onClick={()=>void purchase(b)} className="w-full py-2.5 rounded-xl bg-cyan-400 text-black text-xs font-bold disabled:opacity-50">{buying?'Abrindo checkout...':bookLiveCheckoutEnabled(b)?'Comprar · R$ 29,90':'Testar compra · R$ 29,90'}</button>:
       <button type="button" onClick={()=>setNotice('Item Indisponível — lançamento em preparação.')} className="w-full py-2.5 rounded-xl border border-white/20 bg-white/5 text-amber-200 text-xs font-bold">Em Breve · Item Indisponível</button>}
     </div>
    </article>)}</div>:tab==='catalog' && !query.trim()?<div className="space-y-3">
